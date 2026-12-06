@@ -23,7 +23,9 @@ from urllib.request import Request, urlopen
 
 import anthropic
 
-MODEL = "claude-haiku-5-5"
+MODEL = "anthropic/claude-haiku-5.5"  # through Vercel AI Gateway: no Anthropic key, paid from the Vercel account
+GATEWAY = "https://ai-gateway.vercel.sh"
+OIDC = {"token": ""}  # set per request from the x-vercel-oidc-token header
 UA = "Mozilla/5.0 (compatible; sergeykudelin.com/1.0)"
 ATS = ["jobs.ashbyhq.com", "job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co"]
 DOMAIN_RE = re.compile(r"^(?=.{4,100}$)([a-z0-9-]+\.)+[a-z]{2,}$")
@@ -73,17 +75,20 @@ def norm(s):
 
 
 def ask(system, user, schema, effort="low", max_tokens=6000):
-    """One Claude call with a JSON schema answer."""
-    msg = anthropic.Anthropic().messages.create(
-        model=MODEL,
-        max_tokens=max_tokens,
-        system=system,
-        messages=[{"role": "user", "content": user}],
-        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-    )
+    """One Claude call with a JSON answer, through Vercel AI Gateway."""
+    client = anthropic.Anthropic(api_key=OIDC["token"] or os.environ.get("VERCEL_OIDC_TOKEN", ""), base_url=GATEWAY)
+    args = dict(model=MODEL, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}])
+    try:
+        msg = client.messages.create(**args, output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
+    except anthropic.BadRequestError as e:
+        # If the gateway does not pass structured outputs through, ask for plain JSON instead.
+        print("structured output refused, falling back:", str(e)[:200])
+        args["system"] = system + "\n\nReply with one JSON object only, no other text, matching this JSON schema:\n" + json.dumps(schema)
+        msg = client.messages.create(**args)
     if msg.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError("model stopped: " + str(msg.stop_reason))
-    text = next(b.text for b in msg.content if b.type == "text")
+    text = "".join(b.text for b in msg.content if b.type == "text")
+    text = text[text.index("{"):text.rindex("}") + 1]
     return json.loads(text)
 
 
@@ -354,6 +359,7 @@ class handler(BaseHTTPRequestHandler):
             action = ACTIONS.get(body.get("action"))
             if not action:
                 return self.reply(400, {"error": "bad_action"})
+            OIDC["token"] = self.headers.get("x-vercel-oidc-token") or ""
             ip = (self.headers.get("x-forwarded-for") or self.headers.get("x-real-ip") or "?").split(",")[0].strip()
             ip_hash = hashlib.sha256(("sk-site|" + ip).encode()).hexdigest()[:32]
             city = self.headers.get("x-vercel-ip-city") or ""
