@@ -61,6 +61,8 @@ button:disabled{opacity:.5;cursor:default}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:40px;padding:0 14px;font-weight:500;font-size:15px;background:none;color:var(--ink);border:1px solid var(--rule)}
 .chip[aria-pressed=true]{background:var(--mark);border-color:var(--accent)}
+.otherin{margin-top:8px;width:100%;max-width:360px}
+.share button{font-size:15px;min-height:32px}
 .qgo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-weight:600;margin:48px 0 6px}
 .sub{margin:0 0 8px;color:var(--muted);font-size:15px}
@@ -125,6 +127,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 <section id="out" hidden>
 <h2 id="outTitle"></h2>
 <p class="sub" id="outSub"></p>
+<p class="sub share" id="share" hidden></p>
 <div id="leads"></div>
 
 <div class="ask" id="ask">
@@ -147,7 +150,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 </div>
 
 <script src="/home-data.js?v=1"></script>
-<script src="/home.js?v=3"></script>
+<script src="/home.js?v=4"></script>
 <script src="/chat.js?v=24a6486704" integrity="sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=" crossorigin="anonymous" defer></script>
 </body>
 </html>

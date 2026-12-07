@@ -15,6 +15,10 @@
         }
       ],
       "destination": "/man.txt"
+    },
+    {
+      "source": "/r/:id",
+      "destination": "/index.html"
     }
   ],
   "headers": [

@@ -20,7 +20,7 @@ function reset() {
   token++;
   $("log").hidden = true; $("log").innerHTML = "";
   $("out").hidden = true; $("msg").hidden = true;
-  $("ask").hidden = false; $("done").hidden = true; $("limit").hidden = true;
+  $("ask").hidden = false; $("done").hidden = true; $("limit").hidden = true; $("share").hidden = true;
   $("go").disabled = false;
 }
 
@@ -55,7 +55,8 @@ function questions(qs) {
     const li = step(`<span class="say">${qs.length === 1 ? "One question" : qs.length === 2 ? "Two questions" : "Three questions"} so I look for the right companies</span>`, false);
     const box = document.createElement("div"); box.className = "qs";
     box.innerHTML = qs.map((q, i) => `<fieldset><legend>${esc(q.q)}</legend><div class="chips">${
-      q.options.map(o => `<button type="button" class="chip" aria-pressed="false" data-i="${i}">${esc(o)}</button>`).join("")}</div></fieldset>`).join("")
+      q.options.map(o => `<button type="button" class="chip" aria-pressed="false" data-i="${i}">${esc(o)}</button>`).join("")
+      }<button type="button" class="chip other" aria-pressed="false" data-i="${i}">Other</button></div><input class="otherin" data-i="${i}" type="text" maxlength="100" placeholder="Your answer" aria-label="Your own answer" hidden></fieldset>`).join("")
       + `<div class="qgo"><button type="button" class="run">Search job posts</button><button type="button" class="plain skip">Skip</button></div>`;
     li.lastElementChild.appendChild(box);
     const picked = {};
@@ -63,15 +64,19 @@ function questions(qs) {
       const i = b.dataset.i, on = b.getAttribute("aria-pressed") !== "true";
       box.querySelectorAll(`.chip[data-i="${i}"]`).forEach(x => x.setAttribute("aria-pressed", "false"));
       b.setAttribute("aria-pressed", String(on));
-      if (on) picked[i] = b.textContent; else delete picked[i];
+      const own = box.querySelector(`.otherin[data-i="${i}"]`);
+      own.hidden = !(on && b.classList.contains("other"));
+      if (!own.hidden) { own.focus(); picked[i] = own.value.trim(); }
+      else if (on) picked[i] = b.textContent; else delete picked[i];
     }));
+    box.querySelectorAll(".otherin").forEach(inp => inp.addEventListener("input", () => { picked[inp.dataset.i] = inp.value.trim(); }));
     const end = list => {
       box.remove();
       li.lastElementChild.insertAdjacentHTML("beforeend", list.length
         ? "<br>" + list.map(a => `${esc(a.q)} <b>${esc(a.a)}</b>`).join("<br>") : " (skipped)");
       done(list);
     };
-    box.querySelector(".run").addEventListener("click", () => end(Object.keys(picked).map(i => ({q: qs[i].q, a: picked[i]}))));
+    box.querySelector(".run").addEventListener("click", () => end(Object.keys(picked).filter(i => picked[i]).map(i => ({q: qs[i].q, a: picked[i]}))));
     box.querySelector(".skip").addEventListener("click", () => end([]));
     box.querySelector(".chip").focus({preventScroll: true});
   });
@@ -184,10 +189,33 @@ async function live(dom, editedSells) {
     return;
   }
   const s = step(`Picked the ${leads.length === 5 ? "five" : leads.length} with the clearest need`); await wait(700); finish(s);
-  show(data.title || "Companies hiring for the job you do", leads, "Each quote is copied word for word from its source, and every job post was checked open just now. For a longer list I'd check by hand, leave your email below.");
+  shareLink(data.share);
+  show(data.title || "Companies that need what you sell", leads, "Each quote is copied word for word from its source, and every job post was checked open just now. For a longer list I'd check by hand, leave your email below.");
 }
 
 function initial(name) { return esc((name || "?").trim().charAt(0).toUpperCase()); }
+
+function shareLink(path) {
+  const el = $("share");
+  if (!path) { el.hidden = true; return; }
+  const url = location.origin + path;
+  el.innerHTML = `Your results have their own page: <a href="${esc(path)}">${esc(url.replace(/^https?:\/\//, ""))}</a> <button class="plain" type="button">Copy link</button>`;
+  el.querySelector("button").addEventListener("click", e => navigator.clipboard.writeText(url).then(() => { e.target.textContent = "Copied"; }));
+  el.hidden = false;
+}
+
+// A shared result page: /r/<run id>
+async function sharedPage() {
+  const m = location.pathname.match(/^\/r\/([0-9a-f-]{36})$/);
+  if (!m) return;
+  const {status, data} = await api({action: "saved", run_id: m[1]});
+  if (status !== 200) return say("That result page doesn't exist or has expired. Try the tool on your own company.");
+  cur = data.domain; $("domain").value = "";
+  show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
+    `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source. Try it on your own company above.`);
+  $("share").hidden = true;
+  document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
+}
 
 const KIND = {news: "News", discussion: "Discussion", company: "Their site", page: "Their site", web: "Web page"};
 function seen(l) {
@@ -216,7 +244,7 @@ function prefill() {
   const q = new URLSearchParams(location.search).get("r") || location.hash.slice(1);
   if (CODES[q]) { reset(); $("domain").value = CODES[q]; $("domain").focus(); }
 }
-prefill(); addEventListener("hashchange", prefill);
+prefill(); addEventListener("hashchange", prefill); sharedPage();
 
 $("q").addEventListener("submit", e => { e.preventDefault(); go(clean($("domain").value)); });
 document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => example(b.dataset.ex)));
