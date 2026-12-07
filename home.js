@@ -130,16 +130,17 @@ async function live(dom, editedSells) {
       ? "That's all the searches I can run today. Leave your email and the website, and I'll run it myself and send the results tomorrow morning."
       : null); }
     if (data.error === "bad_domain") { reset(); return say(`Couldn't find a website at ${dom}. Check the address, or try one of the examples.`); }
+    if (data.error === "not_a_business") { reset(); return say(`${dom} doesn't say what it sells, so I can't tell who would buy. Try your company's main website.`); }
     if (data.error === "unreadable") { reset(); return say(`Couldn't read ${dom}. Some sites block readers like this one. Try another address, or one of the examples.`); }
     if (status !== 200) { reset(); return say("Something broke on my side. Try again in a minute."); }
     finish(li);
-    run = {id: data.run_id, dom, sells: data.sells, says: data.says, qs: data.questions || [], answers: []};
+    run = {id: data.run_id, dom, sells: data.sells, says: data.says, read: data.read, qs: data.questions || [], answers: []};
   } else {
     step(`Read ${esc(dom)}`, false);
   }
 
   sellsLine(editedSells || run.sells, s => live(dom, s));
-  if (!again) { await wait(700); if (my !== token) return; step(`How your buyer would say it in a job post: <q class="say">${esc(run.says)}</q>`, false); }
+  if (!again) { await wait(700); if (my !== token) return; if (run.read) step(`<span class="say">${esc(run.read)}</span>`, false); }
   if (!again && run.qs.length) {
     await wait(400); if (my !== token) return;
     run.answers = await questions(run.qs);
@@ -217,7 +218,7 @@ async function sharedPage() {
   document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
 }
 
-const KIND = {news: "News", discussion: "Discussion", company: "Their site", page: "Their site", web: "Web page"};
+const KIND = {news: "News", discussion: "Discussion", company: "Their site", page: "Their site", web: "Web page", reviews: "Review", code: "Code thread", tenders: "Tender", filings: "Filing"};
 function seen(l) {
   if (!l.kind || l.kind === "job") return l.posted ? "Job post, " + esc(l.posted) + ", still open" : "Job post, still open";
   return esc(KIND[l.kind] || "Source") + (l.posted ? ", " + esc(l.posted) : "");
