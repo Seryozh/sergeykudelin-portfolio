@@ -86,7 +86,7 @@ function limitBox(text) {
 }
 
 function removedLine(list) {
-  if (!list.length) return "Kept them all: none sell what you sell, and none already use you";
+  if (!list.length) return "Nothing to leave out";
   return `Left out ${list.length}: ` + list.map(esc).join("; ");
 }
 
@@ -142,35 +142,58 @@ async function live(dom, editedSells) {
   }
   await wait(300); if (my !== token) return;
 
-  const li = step("Searching job posts from the last 100 days");
-  const {status, data} = await api({action: "search", run_id: run.id, sells: editedSells || "", answers: run.answers});
+  // The research runs on the server for 2-3 minutes; its steps arrive here as it goes.
+  const li = step("Researching the way I would by hand. Takes 2 to 3 minutes; the steps show up below.");
+  finish(li);
+  const busy = step("Working");
+  let shown = 0;
+  const pull = async () => {
+    const p = await api({action: "progress", run_id: run.id});
+    if (my !== token) return;
+    for (const line of (p.data.log || []).slice(shown)) {
+      const row = step(esc(line), false); $("log").insertBefore(row, busy); shown++;
+    }
+  };
+  const timer = setInterval(pull, 3000);
+  const {status, data} = await api({action: "agent", run_id: run.id, sells: editedSells || "", answers: run.answers});
+  clearInterval(timer);
   if (my !== token) return;
+  await pull(); busy.remove();
   if (status === 429) { finish(li); return limitBox("This search has used both of its tries. Leave your email and the website, and I'll run it myself and send the results tomorrow morning."); }
   if (status !== 200) { reset(); return say("Something broke on my side. Try again in a minute."); }
-  finish(li);
   if (again && data.says) { step(`How your buyer would say it in a job post: <q class="say">${esc(data.says)}</q>`, false); }
 
-  for (const html of [
+  const summary = data.agent ? [
+    `Looked at ${data.looked_at} sources`,
+    removedLine(data.removed || []),
+  ] : [
     `Found ${data.found} posts`,
     removedLine(data.removed || []),
     `Checked each one is still open on the company's own job page${data.closed ? ` (${data.closed} were closed or too old)` : ""}`,
-  ]) { const s = step(html); await wait(800); if (my !== token) return; finish(s); }
+  ];
+  for (const html of summary) { const s = step(html); await wait(600); if (my !== token) return; finish(s); }
 
   const leads = data.leads || [];
   if (!leads.length) {
-    step("None of the open posts said it plainly enough", false);
+    step("Nothing I could prove word for word", false);
     $("go").disabled = false;
     $("outTitle").textContent = "No clear match this month";
-    $("outSub").textContent = "Job posts are the signal I trust, and none of the open ones said it plainly. Leave your email and I'll search by hand.";
+    $("outSub").textContent = "I only show companies I can prove with their own words and a date, and this time none held up. Leave your email and I'll look by hand.";
     $("leads").innerHTML = ""; $("ask").querySelector("h2").textContent = "Want me to look by hand?";
     $("out").hidden = false;
     return;
   }
   const s = step(`Picked the ${leads.length === 5 ? "five" : leads.length} with the clearest need`); await wait(700); finish(s);
-  show(data.title || "Companies hiring for the job you do", leads, "Each quote is copied from the company's own job post, checked open just now. Software picked these in about a minute. For a list I'd stand behind, leave your email below.");
+  show(data.title || "Companies hiring for the job you do", leads, "Each quote is copied word for word from its source, and every job post was checked open just now. For a longer list I'd check by hand, leave your email below.");
 }
 
 function initial(name) { return esc((name || "?").trim().charAt(0).toUpperCase()); }
+
+const KIND = {news: "News", discussion: "Discussion", company: "Their site", page: "Their site", web: "Web page"};
+function seen(l) {
+  if (!l.kind || l.kind === "job") return l.posted ? "Job post, " + esc(l.posted) + ", still open" : "Job post, still open";
+  return esc(KIND[l.kind] || "Source") + (l.posted ? ", " + esc(l.posted) : "");
+}
 
 function show(title, leads, sub) {
   $("go").disabled = false;
@@ -178,7 +201,7 @@ function show(title, leads, sub) {
   $("outSub").textContent = sub;
   $("leads").innerHTML = leads.map(l => `<article class="lead"><div class="co">${l.logo
       ? `<img src="${esc(l.logo)}" alt="" width="40" height="40">`
-      : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${l.posted ? "Posted " + esc(l.posted) + ", still open" : "Still open"}</p></div><div class="clip">${esc(l.pre)}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">Read their post</a></div><dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd></dl></article>`).join("");
+      : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${seen(l)}</p></div><div class="clip">${esc(l.pre || "")}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">${!l.kind || l.kind === "job" ? "Read their post" : "Read the source"}</a></div><dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`).join("");
   $("out").hidden = false;
 }
 
