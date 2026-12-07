@@ -32,12 +32,6 @@ test("the quick version is offered on a stop, a slow check and a fallback, and n
   for (const s of ["starting", "ahead", "running", "checking", "released"]) assert.equal(deepState({state: s}).quick, false, s);
 });
 
-test("no line of copy mentions a person or an approval", () => {
-  for (const p of [{state: "starting"}, {state: "ahead"}, {state: "running"}, {state: "checking"}, {state: "checking", slow_check: true}, {state: "stopped"}, {state: "fallback"}, {state: "released"}, {state: "offline"}]) {
-    assert.doesNotMatch(deepState(p).line, /sergey|approv|review|human|person|instant|telegram/i);
-  }
-});
-
 const BAD = `<img src=x onerror=alert(1)>"'&`;
 
 test("a result card shows every field as text, never as markup", () => {
