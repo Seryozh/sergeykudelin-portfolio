@@ -150,7 +150,11 @@ def start(body, ip_hash, geo):
         telegram(f"🔎 Не смог прочитать сайт: {domain}\nГде: {geo}")
         return 422, {"error": "unreadable"}
 
-    plan = ask(PLAN_SYSTEM, f"Website: {domain}\n\n<website_text>\n{text}\n</website_text>", PLAN_SCHEMA)
+    try:
+        plan = ask(PLAN_SYSTEM, f"Website: {domain}\n\n<website_text>\n{text}\n</website_text>", PLAN_SCHEMA)
+    except Exception:
+        rpc("site_drop_run", {"p_run": run_id})  # our failure does not use up the visitor's run
+        raise
     plan["domain"] = domain
     rpc("site_save_plan", {"p_run": run_id, "p_plan": plan})
     telegram(f"🔎 Поиск на сайте: {domain}\nПродаёт: {plan['sells']}\nГде: {geo}")
