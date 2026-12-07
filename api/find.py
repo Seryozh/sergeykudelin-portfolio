@@ -6,6 +6,7 @@ One endpoint, three actions (POST JSON):
                                 Allowed twice per run (the second time after "Not quite? Edit").
   lead   {email, domain, note, kind} -> saves an email and sends it to Sergey on Telegram.
   ping   {domain}            -> Telegram note that someone ran a built-in example (costs nothing).
+  deep_peek {code}, deep_start {code}, deep_progress {run_id} -> a link with a code runs a longer search; see "deep run" below.
 Keys live in Vercel environment variables. The page never learns which search service or model is used.
 """
 import base64
@@ -1351,7 +1352,94 @@ def clean_domain(v):
     return d if DOMAIN_RE.match(d) else ""
 
 
-ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay, "free": free_agent}
+# ---------- deep run: the page's side ----------
+# A link with a code starts a longer run that is prepared elsewhere. These three actions only pass the page's
+# questions to the database and turn a released result into the shape the page draws.
+
+CODE_RE = re.compile(r"^[a-z0-9]{6,40}$")
+RUN_RE = re.compile(r"^[0-9a-f-]{36}$")
+
+
+def _text(v, n):
+    """A value as plain text, cut to n characters. Anything that is not text or a number becomes ""."""
+    return str(v)[:n] if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+
+
+def _code(body):
+    c = body.get("code")
+    c = c.strip().lower() if isinstance(c, str) else ""
+    return c if CODE_RE.match(c) else ""
+
+
+def deep_peek(body, ip_hash, geo):
+    """What a code points to, without starting anything."""
+    code = _code(body)
+    r = rpc("site_deep_peek", {"p_code": code}) if code else None
+    if not isinstance(r, dict) or not r.get("ok"):
+        return 404, {"error": "no_code"}
+    return 200, {"domain": _text(r.get("domain"), 100), "run_id": r.get("run_id") if RUN_RE.match(str(r.get("run_id") or "")) else None}
+
+
+def deep_start(body, ip_hash, geo):
+    code = _code(body)
+    r = rpc("site_deep_start", {"p_code": code}) if code else None
+    if isinstance(r, dict) and r.get("ok") and RUN_RE.match(str(r.get("run_id") or "")):
+        return 200, {"run_id": r["run_id"], "domain": _text(r.get("domain"), 100)}
+    if isinstance(r, dict) and r.get("reason") == "limit":
+        return 429, {"error": "limit"}
+    return 404, {"error": "no_code"}
+
+
+def deep_leads(result):
+    """A released result as (leads, skipped) for the page. Every field is plain text; an address is kept only if it is http(s)."""
+    result = result if isinstance(result, dict) else {}
+    sources = result.get("sources") if isinstance(result.get("sources"), dict) else {}
+    leads = []
+    for c in result.get("companies") if isinstance(result.get("companies"), list) else []:
+        if not isinstance(c, dict):
+            continue
+        ev = []
+        for e in c.get("evidence") if isinstance(c.get("evidence"), list) else []:
+            if not isinstance(e, dict):
+                continue
+            src = sources.get(e["source"]) if isinstance(e.get("source"), str) else None
+            src = src if isinstance(src, dict) else {}
+            u = _text(src.get("url"), 500)
+            ev.append({"claim": _text(e.get("claim"), 400), "q": _text(e.get("quote"), 1200),
+                       "u": u if re.match(r"^https?://", u, re.I) else "", "t": _text(src.get("title"), 200)})
+        d = clean_domain(c.get("domain")) if isinstance(c.get("domain"), str) else ""
+        leads.append({"n": _text(c.get("company"), 120), "d": d, "w": d, "head": _text(c.get("headline"), 300), "plain": _text(c.get("plain"), 800),
+                      "why": _text(c.get("for_the_ceo"), 800), "who": _text(c.get("who"), 400), "first": _text(c.get("first_line"), 500),
+                      "conf": _text(c.get("confidence"), 10), "ev": ev[:8]})
+    skipped = []
+    for x in result.get("considered_not_picked") if isinstance(result.get("considered_not_picked"), list) else []:
+        if isinstance(x, dict) and _text(x.get("company"), 120):
+            skipped.append(f"{_text(x.get('company'), 120)}: {_text(x.get('reason'), 300)}")
+    return leads[:5], skipped[:20]
+
+
+def deep_progress(body, ip_hash, geo):
+    """Where a run stands: its state and steps, and its companies once the result is released."""
+    run_id = str(body.get("run_id") or "")
+    if not RUN_RE.match(run_id):
+        return 400, {"error": "bad_run"}
+    r = rpc("site_deep_progress", {"p_run": run_id})
+    if not isinstance(r, dict) or not r.get("state"):
+        return 404, {"error": "not_found"}
+    steps = r.get("steps") if isinstance(r.get("steps"), list) else []
+    out = {"domain": _text(r.get("domain"), 100), "state": _text(r.get("state"), 20), "steps": [t for t in (_text(x, 400) for x in steps[:200]) if t],
+           "slow_check": r.get("slow_check") is True, "date": _text(r.get("date"), 40)}
+    if out["state"] == "released":
+        res = r.get("result") if isinstance(r.get("result"), dict) else {}
+        leads, skipped = deep_leads(res)
+        with ThreadPoolExecutor(5) as pool:
+            for lead_, img in zip(leads, pool.map(lambda l: logo(l["d"]), leads)):
+                lead_["logo"] = img
+        out.update(title=f"Companies that need what {out['domain']} sells", leads=leads, skipped=skipped, approach=_text(res.get("approach"), 700))
+    return 200, out
+
+
+ACTIONS = {"deep_peek": deep_peek, "deep_start": deep_start, "deep_progress": deep_progress, "start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay, "free": free_agent}
 
 
 class handler(BaseHTTPRequestHandler):
