@@ -374,7 +374,7 @@ def search(body, ip_hash, geo, counted=False):
 
 PRICE = {"claude-sonnet-5-5": (2 / 1e6, 10 / 1e6), "claude-haiku-5-5": (0.1 / 1e6, 0.5 / 1e6), "claude-opus-5-5": (4 / 1e6, 20 / 1e6)}
 DISCUSSION_SITES = ["reddit.com", "news.ycombinator.com", "indiehackers.com", "biggerpockets.com", "community.hubspot.com"]
-SPEND = {"usd": 0.0}  # model + search cost of the current request
+SPEND = {"usd": 0.0, "search": 0.0}  # model + search cost of the current request
 
 METHOD = """Sergey's method for finding buyers:
 - Start from who the founder said buys. Those answers are hard rules, not hints.
@@ -405,7 +405,9 @@ You plan the research for one founder. You get their company and their answers. 
 - searches: exactly 6 searches that cover those signals. kind is jobs (companies' own job boards), news, discussion
   (forums and Reddit) or company (company websites). query: written the way the buyer or a reporter would write it, not
   like the seller's marketing; for jobs, like the opening of the job post. days: how far back, 30 to 150.
-  why: plain, under 16 words, shown to the founder while it runs. Use at least 2 different kinds when the signals allow.
+  why: plain, under 16 words, shown to the founder while it runs, saying what you are looking for and why, starting with
+  "Looking for" (e.g. "Looking for managers who just bought a portfolio: more owners to pay on time").
+  Use at least 2 different kinds when the signals allow.
 - rules: 3 to 6 short rules a junior researcher must apply to throw out wrong results for THIS search."""
 
 PLAN2_SCHEMA = obj({"buyer": S, "conflict": S, "signals": {"type": "array", "items": obj({"name": S, "why": S})},
@@ -462,7 +464,9 @@ def ask2(system, user, schema, model, effort="low", max_tokens=8000):
 
 def exa_paid(path, body):
     data = exa(path, body)
-    SPEND["usd"] += float(((data.get("costDollars") or {}).get("total")) or 0)
+    c = float(((data.get("costDollars") or {}).get("total")) or 0)
+    SPEND["usd"] += c
+    SPEND["search"] += c
     return data
 
 
@@ -495,8 +499,8 @@ class Desk:
     def run_search(self, s):
         days = max(30, min(int(s.get("days") or 120), 150))
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y-%m-%dT00:00:00.000Z")
-        body = {"query": s["query"], "type": "auto", "numResults": 12, "startPublishedDate": since,
-                "contents": {"text": {"maxCharacters": 5000}, "highlights": {"query": s["query"], "numSentences": 3, "highlightsPerUrl": 2}}}
+        body = {"query": s["query"], "type": "auto", "numResults": 10, "startPublishedDate": since,
+                "contents": {"highlights": {"query": s["query"], "numSentences": 3, "highlightsPerUrl": 2}}}
         kind = s["kind"]
         if kind == "jobs":
             body["includeDomains"] = ATS
@@ -523,7 +527,7 @@ def deep_search(body, ip_hash, geo):
     plan = rpc("site_use_search", {"p_run": run_id})
     if not plan or not plan.get("domain"):
         return 429, {"limit": "run"}
-    SPEND["usd"] = float(plan.get("spent") or 0)
+    SPEND["usd"], SPEND["search"] = 0.0, 0.0
     sells = str(body.get("sells") or "").strip()[:200]
     if sells:
         plan["sells"] = sells
@@ -556,7 +560,7 @@ def deep_search(body, ip_hash, geo):
 
     # 3. shortlist with the cheap model
     listing = "\n".join(f"[{sid}] {s['kind']} | {s['title'][:120]} | {s['url']} | {(s['date'] or '')[:10]} | "
-                        + (" … ".join(s["hl"]) or s["text"][:400])[:600] for sid, s in list(D.src.items())[:60])
+                        + (" … ".join(s["hl"]) or s["text"][:400])[:700] for sid, s in list(D.src.items())[:60])
     t = ask2(TRIAGE_SYSTEM, f"{company}\n\nPlan:\nBuyer: {p['buyer']}\nRules:\n- " + "\n- ".join(p["rules"])
              + f"\n\nResults:\n{listing}", TRIAGE_SCHEMA, "claude-haiku-5-5", effort="low")
     picks = [x for x in t.get("picks", []) if x.get("id") in D.src][:10]
@@ -564,6 +568,12 @@ def deep_search(body, ip_hash, geo):
     D.log(f"Shortlisted {len(picks)} of {len(D.src)}" + (f". Threw out {thrown}" if thrown else ""))
 
     # 4. deep check each candidate: still open? their own site, their recent news
+    pages = exa_paid("contents", {"urls": [D.src[x["id"]]["url"] for x in picks], "text": {"maxCharacters": 5000}})
+    for r in pages.get("results") or []:
+        for x in picks:
+            if D.src[x["id"]]["url"] == r.get("url") and r.get("text"):
+                D.src[x["id"]]["text"] = r["text"]
+
     def dig(x):
         s = D.src[x["id"]]
         out = {"open": None, "home": "", "news": []}
@@ -580,8 +590,8 @@ def deep_search(body, ip_hash, geo):
             out["home"] = "\n".join(r.get("text") or "" for r in pg.get("results") or [])[:1500]
             since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=180)).strftime("%Y-%m-%dT00:00:00.000Z")
             nw = {}
-            if x.get("company"):
-                nb = {"query": f"{x['company']} ({dom}) news", "type": "auto", "numResults": 3, "startPublishedDate": since,
+            if x.get("company") and s["kind"] != "news":
+                nb = {"query": f"{x['company']} ({dom}) news", "type": "auto", "numResults": 2, "startPublishedDate": since,
                       "contents": {"highlights": {"query": "new hire, funding, acquisition, expansion, launch", "numSentences": 2, "highlightsPerUrl": 1}}}
                 if len(x["company"].split()) <= 5:
                     nb["includeText"] = [x["company"]]
@@ -645,7 +655,7 @@ def finish_run(D, j, alive, p):
         for lead, img in zip(leads, pool.map(lambda l: logo(l["d"]), leads)):
             lead["logo"] = img
     skipped = [str(s)[:160] for s in (j.get("skipped") or [])][:6]
-    result = {"title": j.get("title", ""), "sells": D.plan["sells"], "answers": D.plan.get("answers"), "buyer": p.get("buyer"),
+    result = {"cost_search": round(SPEND["search"], 3), "title": j.get("title", ""), "sells": D.plan["sells"], "answers": D.plan.get("answers"), "buyer": p.get("buyer"),
               "conflict": p.get("conflict"), "looked_at": len(D.src), "skipped": skipped, "cost": round(SPEND["usd"], 3),
               "leads": [{k: v for k, v in l.items() if k != "logo"} for l in leads]}
     rpc("site_save_result", {"p_run": D.run_id, "p_result": result})
