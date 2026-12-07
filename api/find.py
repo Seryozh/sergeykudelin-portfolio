@@ -655,6 +655,15 @@ def finish_run(D, j, alive, p):
             "conflict": p.get("conflict", ""), "share": f"/r/{D.run_id}"}
 
 
+def safe_deep_search(body, ip_hash, geo):
+    """If the deep search breaks, the visitor still gets the quick search instead of an error."""
+    try:
+        return deep_search(body, ip_hash, geo)
+    except Exception as e:
+        print("deep search failed, using quick search:", type(e).__name__, str(e)[:300])
+        return search(body, ip_hash, geo, counted=True)
+
+
 def saved(body, ip_hash, geo):
     """A finished result, for its share link."""
     run_id = str(body.get("run_id") or "")
@@ -704,7 +713,7 @@ def clean_domain(v):
     return d if DOMAIN_RE.match(d) else ""
 
 
-ACTIONS = {"start": start, "search": search, "agent": deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping}
+ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping}
 
 
 class handler(BaseHTTPRequestHandler):
