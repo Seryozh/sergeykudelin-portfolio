@@ -146,6 +146,7 @@ def start(body, ip_hash, geo):
     page = exa("contents", {"urls": ["https://" + domain], "text": {"maxCharacters": 12000}})
     text = "\n\n".join(r.get("text") or "" for r in page.get("results") or [])[:12000]
     if len(text) < 200:
+        rpc("site_drop_run", {"p_run": run_id})  # a site we could not read does not use up a run
         telegram(f"🔎 Не смог прочитать сайт: {domain}\nГде: {geo}")
         return 422, {"error": "unreadable"}
 
