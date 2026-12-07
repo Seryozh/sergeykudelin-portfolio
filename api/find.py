@@ -374,10 +374,11 @@ def search(body, ip_hash, geo, counted=False):
 
 PRICE = {"claude-sonnet-5-5": (2 / 1e6, 10 / 1e6), "claude-haiku-5-5": (0.1 / 1e6, 0.5 / 1e6), "claude-opus-5-5": (4 / 1e6, 20 / 1e6)}
 DISCUSSION_SITES = ["reddit.com", "news.ycombinator.com", "indiehackers.com", "biggerpockets.com", "community.hubspot.com"]
-SPEND = {"usd": 0.0, "search": 0.0}  # model + search cost of the current request
 
 METHOD = """Sergey's method for finding buyers:
-- Start from who the founder said buys. Those answers are hard rules, not hints.
+- Start from the founder's answers. Answers about WHO buys (type of company, size, region) are hard rules.
+  Answers about the moment or the team guide where to look first, but do not throw out a strong lead for them.
+- If any text shows a company already uses the founder's own product, it is a customer: leave it out.
 - A lead is a company with a CURRENT, SPECIFIC reason to buy, shown in its own words or its own people's words:
   * job post on its own board where the role exists to do the work the product does, or it is the first hire for it,
     or the post says the tool or process is not chosen yet, or it describes the pain;
@@ -450,24 +451,24 @@ JUDGE_SCHEMA = obj({"title": S,
                     "skipped": LIST})
 
 
-def ask2(system, user, schema, model, effort="low", max_tokens=8000):
-    """One JSON answer from Sergey's own Anthropic key, with its cost added to SPEND."""
+def ask2(system, user, schema, model, spend, effort="low", max_tokens=8000):
+    """One JSON answer from Sergey's own Anthropic key, with its cost added to spend."""
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=110)
     msg = client.messages.create(model=model, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}],
                                  output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
     pin, pout = PRICE[model]
-    SPEND["usd"] += (msg.usage.input_tokens or 0) * pin + (msg.usage.output_tokens or 0) * pout
+    spend["usd"] += (msg.usage.input_tokens or 0) * pin + (msg.usage.output_tokens or 0) * pout
     if msg.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"{model} stopped: {msg.stop_reason}")
     return json.loads("".join(b.text for b in msg.content if b.type == "text"))
 
 
-def exa_paid(path, body):
+def exa_paid(path, body, spend):
     data = exa(path, body)
     c = float(((data.get("costDollars") or {}).get("total")) or 0)
     print("search cost:", path, body.get("category") or (body.get("includeDomains") or ["web"])[0], len(data.get("results") or []), round(c, 4), json.dumps(data.get("costDollars"))[:300])
-    SPEND["usd"] += c
-    SPEND["search"] += c
+    spend["usd"] += c
+    spend["search"] += c
     return data
 
 
@@ -476,6 +477,7 @@ class Desk:
 
     def __init__(self, run_id, plan):
         self.run_id, self.plan, self.src = run_id, plan, {}
+        self.spend = {"usd": 0.0, "search": 0.0}  # this request only
         self.me = plan["domain"].split(".")[0].replace("-", "")
 
     def log(self, line):
@@ -512,7 +514,7 @@ class Desk:
         elif kind == "company":
             body["category"] = "company"
             body.pop("startPublishedDate")
-        res = exa_paid("search", body)
+        res = exa_paid("search", body, self.spend)
         got = [sid for r in res.get("results") or [] if (sid := self.add(kind, r))]
         label = {"jobs": "job posts", "news": "news stories", "discussion": "discussions", "company": "company sites"}[kind]
         self.log(f"{s['why']} · {len(got)} {label}")
@@ -528,7 +530,6 @@ def deep_search(body, ip_hash, geo):
     plan = rpc("site_use_search", {"p_run": run_id})
     if not plan or not plan.get("domain"):
         return 429, {"limit": "run"}
-    SPEND["usd"], SPEND["search"] = 0.0, 0.0
     sells = str(body.get("sells") or "").strip()[:200]
     if sells:
         plan["sells"] = sells
@@ -546,7 +547,7 @@ def deep_search(body, ip_hash, geo):
                   else "The founder skipped the questions.\n") + f"Today: {dt.date.today().isoformat()}")
 
     # 1. plan the signals and searches
-    p = ask2(PLAN2_SYSTEM, company, PLAN2_SCHEMA, "claude-sonnet-5-5", effort="low")
+    p = ask2(PLAN2_SYSTEM, company, PLAN2_SCHEMA, "claude-sonnet-5-5", D.spend, effort="low")
     if p.get("conflict"):
         D.log(p["conflict"])
     D.log("Who counts as a buyer: " + p["buyer"])
@@ -563,13 +564,13 @@ def deep_search(body, ip_hash, geo):
     listing = "\n".join(f"[{sid}] {s['kind']} | {s['title'][:120]} | {s['url']} | {(s['date'] or '')[:10]} | "
                         + (" … ".join(s["hl"]) or s["text"][:400])[:700] for sid, s in list(D.src.items())[:60])
     t = ask2(TRIAGE_SYSTEM, f"{company}\n\nPlan:\nBuyer: {p['buyer']}\nRules:\n- " + "\n- ".join(p["rules"])
-             + f"\n\nResults:\n{listing}", TRIAGE_SCHEMA, "claude-haiku-5-5", effort="low")
+             + f"\n\nResults:\n{listing}", TRIAGE_SCHEMA, "claude-haiku-5-5", D.spend, effort="low")
     picks = [x for x in t.get("picks", []) if x.get("id") in D.src][:10]
     thrown = ", ".join(f"{x['count']} {x['reason']}" for x in t.get("thrown", []) if x.get("count"))
     D.log(f"Shortlisted {len(picks)} of {len(D.src)}" + (f". Threw out {thrown}" if thrown else ""))
 
     # 4. deep check each candidate: still open? their own site, their recent news
-    pages = exa_paid("contents", {"urls": [D.src[x["id"]]["url"] for x in picks], "text": {"maxCharacters": 5000}})
+    pages = exa_paid("contents", {"urls": [D.src[x["id"]]["url"] for x in picks], "text": {"maxCharacters": 5000}}, D.spend)
     for r in pages.get("results") or []:
         for x in picks:
             if D.src[x["id"]]["url"] == r.get("url") and r.get("text"):
@@ -587,7 +588,7 @@ def deep_search(body, ip_hash, geo):
             out["open"] = s["open"]
         dom = clean_domain(x.get("domain"))
         if dom:
-            pg = exa_paid("contents", {"urls": ["https://" + dom], "text": {"maxCharacters": 1500}})
+            pg = exa_paid("contents", {"urls": ["https://" + dom], "text": {"maxCharacters": 1500}}, D.spend)
             out["home"] = "\n".join(r.get("text") or "" for r in pg.get("results") or [])[:1500]
             since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=180)).strftime("%Y-%m-%dT00:00:00.000Z")
             nw = {}
@@ -596,7 +597,7 @@ def deep_search(body, ip_hash, geo):
                       "contents": {"highlights": {"query": "new hire, funding, acquisition, expansion, launch", "numSentences": 2, "highlightsPerUrl": 1}}}
                 if len(x["company"].split()) <= 5:
                     nb["includeText"] = [x["company"]]
-                nw = exa_paid("search", nb)
+                nw = exa_paid("search", nb, D.spend)
             out["news"] = [f"{(r.get('publishedDate') or '')[:10]} {r.get('title', '')}: {' '.join(r.get('highlights') or [])[:240]}"
                            for r in (nw.get("results") or [])]
         if s["open"] is False:
@@ -619,8 +620,8 @@ def deep_search(body, ip_hash, geo):
         f"<homepage>\n{d['home']}\n</homepage>\n<news>\n" + "\n".join(d["news"]) + "\n</news>\n</candidate>"
         for x, d in alive)
     j = ask2(JUDGE_SYSTEM, f"{company}\nBuyer: {p['buyer']}\n\nCandidates:\n\n{dossier}", JUDGE_SCHEMA,
-             "claude-sonnet-5-5", effort="medium", max_tokens=16000)
-    print(f"pipeline done: {plan['domain']} sources={len(D.src)} picks={len(picks)} cost=${SPEND['usd']:.3f} secs={time.time() - t0:.0f}")
+             "claude-sonnet-5-5", D.spend, effort="medium", max_tokens=16000)
+    print(f"pipeline done: {plan['domain']} sources={len(D.src)} picks={len(picks)} cost=${D.spend['usd']:.3f} search=${D.spend['search']:.3f} secs={time.time() - t0:.0f}")
     return 200, finish_run(D, j, alive, p)
 
 
@@ -656,12 +657,12 @@ def finish_run(D, j, alive, p):
         for lead, img in zip(leads, pool.map(lambda l: logo(l["d"]), leads)):
             lead["logo"] = img
     skipped = [str(s)[:160] for s in (j.get("skipped") or [])][:6]
-    result = {"cost_search": round(SPEND["search"], 3), "title": j.get("title", ""), "sells": D.plan["sells"], "answers": D.plan.get("answers"), "buyer": p.get("buyer"),
-              "conflict": p.get("conflict"), "looked_at": len(D.src), "skipped": skipped, "cost": round(SPEND["usd"], 3),
+    result = {"cost_search": round(D.spend["search"], 3), "title": j.get("title", ""), "sells": D.plan["sells"], "answers": D.plan.get("answers"), "buyer": p.get("buyer"),
+              "conflict": p.get("conflict"), "looked_at": len(D.src), "skipped": skipped, "cost": round(D.spend["usd"], 3),
               "leads": [{k: v for k, v in l.items() if k != "logo"} for l in leads]}
     rpc("site_save_result", {"p_run": D.run_id, "p_result": result})
     names = ", ".join(f"{l['n']} ({l['grade']})" for l in leads) or "никого"
-    telegram(f"✅ {D.plan['domain']}: {names}\nИсточников: {len(D.src)}, стоило ${SPEND['usd']:.2f}\nhttps://sergeykudelin.com/r/{D.run_id}")
+    telegram(f"✅ {D.plan['domain']}: {names}\nИсточников: {len(D.src)}, стоило ${D.spend['usd']:.2f}\nhttps://sergeykudelin.com/r/{D.run_id}")
     return {"leads": leads, "looked_at": len(D.src), "removed": skipped, "title": j.get("title", ""), "agent": True,
             "conflict": p.get("conflict", ""), "share": f"/r/{D.run_id}"}
 
