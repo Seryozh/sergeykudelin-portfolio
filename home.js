@@ -97,7 +97,7 @@ function removedLine(list) {
 
 // ----- built-in examples: saved results, replayed -----
 async function example(dom) {
-  reset(); const my = token; cur = dom; $("domain").value = dom; $("go").disabled = true;
+  reset(); window.__left = []; const my = token; cur = dom; $("domain").value = dom; $("go").disabled = true;
   api({action: "ping", domain: dom});
   const d = DATA[dom];
   const lines = [
@@ -189,7 +189,7 @@ async function live(dom, editedSells) {
     return;
   }
   const s = step(`Picked the ${leads.length === 5 ? "five" : leads.length} with the clearest need`); await wait(700); finish(s);
-  shareLink(data.share);
+  shareLink(data.share); window.__left = data.removed || [];
   show(data.title || "Companies that need what you sell", leads, "Each quote is copied word for word from its source, and every job post was checked open just now. For a longer list I'd check by hand, leave your email below.");
 }
 
@@ -210,7 +210,7 @@ async function sharedPage() {
   if (!m) return;
   const {status, data} = await api({action: "saved", run_id: m[1]});
   if (status !== 200) return say("That result page doesn't exist or has expired. Try the tool on your own company.");
-  cur = data.domain; $("domain").value = "";
+  cur = data.domain; $("domain").value = ""; window.__left = data.skipped || [];
   show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
     `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source. Try it on your own company above.`);
   $("share").hidden = true;
@@ -229,7 +229,10 @@ function show(title, leads, sub) {
   $("outSub").textContent = sub;
   $("leads").innerHTML = leads.map(l => `<article class="lead"><div class="co">${l.logo
       ? `<img src="${esc(l.logo)}" alt="" width="40" height="40">`
-      : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${seen(l)}</p></div><div class="clip">${esc(l.pre || "")}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">${!l.kind || l.kind === "job" ? "Read their post" : "Read the source"}</a></div><dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`).join("");
+      : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${seen(l)}</p></div><div class="clip">${esc(l.pre || "")}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">${!l.kind || l.kind === "job" ? "Read their post" : "Read the source"}</a></div>${
+       (l.checks || []).length ? `<ul class="checks">${l.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}<dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`).join("");
+  const gone = window.__left || [];
+  $("left").innerHTML = gone.length ? `<details><summary>Why ${gone.length} others didn't make the list</summary><ul>${gone.map(g => `<li>${esc(g)}</li>`).join("")}</ul></details>` : "";
   $("out").hidden = false;
 }
 

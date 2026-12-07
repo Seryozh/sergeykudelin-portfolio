@@ -63,6 +63,11 @@ button:disabled{opacity:.5;cursor:default}
 .chip[aria-pressed=true]{background:var(--mark);border-color:var(--accent)}
 .otherin{margin-top:8px;width:100%;max-width:360px}
 .share button{font-size:15px;min-height:32px}
+.checks{list-style:none;margin:0 0 12px;padding:0;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 16px}
+.checks li::before{content:"✓ ";color:var(--accent);font-weight:700}
+.left{margin:18px 0 0;font-size:15px;color:var(--muted)}
+.left summary{cursor:pointer;color:var(--accent);font-weight:600}
+.left ul{margin:8px 0 0;padding-left:18px}
 .qgo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-weight:600;margin:48px 0 6px}
 .sub{margin:0 0 8px;color:var(--muted);font-size:15px}
@@ -108,7 +113,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 
 <main>
 <h1>Five companies that need what you sell, this month</h1>
-<p class="lede">Enter your company's website. I'll read it, work out who buys from you, and find companies that say they need it on their own pages.</p>
+<p class="lede">Enter your company's website. I'll read it, ask you two or three questions, then do what I do for clients: search job posts, news and forums, read each company's own pages, and show only the ones I can prove with their own words.</p>
 
 <form class="q" id="q">
 <input id="domain" type="text" inputmode="url" autocomplete="off" placeholder="yourcompany.com" aria-label="Your company's website">
@@ -129,6 +134,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 <p class="sub" id="outSub"></p>
 <p class="sub share" id="share" hidden></p>
 <div id="leads"></div>
+<div id="left" class="left"></div>
 
 <div class="ask" id="ask">
 <h2>Want the next 20?</h2>
@@ -150,7 +156,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 </div>
 
 <script src="/home-data.js?v=1"></script>
-<script src="/home.js?v=4"></script>
+<script src="/home.js?v=5"></script>
 <script src="/chat.js?v=24a6486704" integrity="sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=" crossorigin="anonymous" defer></script>
 </body>
 </html>

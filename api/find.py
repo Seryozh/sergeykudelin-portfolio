@@ -628,6 +628,7 @@ def deep_search(body, ip_hash, geo):
 def finish_run(D, j, alive, p):
     leads, seen, dropped = [], set(), 0
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=185)
+    dug = {x["id"]: d for x, d in alive}
     for x in j.get("leads") or []:
         s = D.src.get(x.get("id"))
         q = x.get("quote") or ""
@@ -646,7 +647,8 @@ def finish_run(D, j, alive, p):
                       "posted": when.strftime("%b %-d") if when else "",
                       "pay": (s["pay"].replace(" - ", " to ").replace("–", "to") + " a year") if s.get("pay") else "",
                       "q": q, "u": s["url"], "why": x.get("why_now", ""), "against": x.get("against", ""),
-                      "who": x.get("who", ""), "first": x.get("first_line", "")})
+                      "who": x.get("who", ""), "first": x.get("first_line", ""),
+                      "checks": receipts(s, dug.get(x.get("id")) or {})})
         if len(leads) == 5:
             break
     if dropped:
@@ -674,6 +676,20 @@ def safe_deep_search(body, ip_hash, geo):
     except Exception as e:
         print("deep search failed, using quick search:", type(e).__name__, str(e)[:300])
         return search(body, ip_hash, geo, counted=True)
+
+
+def receipts(s, d):
+    """What was actually checked for this lead, in code, not by the model."""
+    out = ["Quote matched word for word on the page"]
+    if s["kind"] == "job" and s["open"]:
+        out.append("Post still open on their own job board, checked today")
+    elif s.get("date"):
+        out.append("Date taken from the source")
+    if d.get("home"):
+        out.append("Read their website")
+    if d.get("news"):
+        out.append("Read their news from the last 6 months")
+    return out
 
 
 def saved(body, ip_hash, geo):
