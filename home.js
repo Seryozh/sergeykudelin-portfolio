@@ -1,4 +1,4 @@
-// The tool at /find. A website and an email ask for a run; the page then shows where the request stands and, in the end, its result.
+// The tool on the homepage. A website and an email ask for a run; the page then shows where the request stands and, in the end, its result.
 home: {
 // ----- pure helpers (no page needed; tests/deep-page.test.mjs loads them) -----
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -9,18 +9,24 @@ function seen(l) {
   return esc(KIND[l.kind] || "Source") + (l.posted ? ", " + esc(l.posted) : "");
 }
 const mark = l => l.logo ? `<img src="${esc(l.logo)}" alt="" width="40" height="40">` : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`;
+// A logo comes from the server as a small image packed into the address itself. Anything else is not shown.
+const logoOk = u => typeof u === "string" && /^data:image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+\/]+=*$/.test(u);
+const plainDomain = d => typeof d === "string" && /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(d);
 const webLink = u => typeof u === "string" && /^https?:\/\//i.test(u);
 const host = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
-// One result card. A deep run's card (l.ev) carries several quotes, each with the claim it backs.
+// One result card. A deep run's card (l.ev): who the company is, why it needs the product, the quotes that prove it, who to write to.
 function leadHtml(l) {
   if (Array.isArray(l.ev)) {
-    return `<article class="lead"><div class="co">${mark(l)}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div>${
-      l.conf ? `<p class="open">How sure: ${esc(l.conf)}</p>` : ""}</div>${l.head ? `<p class="head">${esc(l.head)}</p>` : ""}${
-      l.ev.map(e => `<div class="clip"><span class="claim">${esc(e.claim)}</span><mark>${esc(e.q)}</mark>${
-        webLink(e.u) ? `<br><a href="${esc(e.u)}" rel="noopener" target="_blank">Source: ${esc(host(e.u) || "the page")}</a>` : ""}</div>`).join("")
-      }<dl>${l.plain ? `<dt>In plain words</dt><dd>${esc(l.plain)}</dd>` : ""}${l.why ? `<dt>Why now</dt><dd>${esc(l.why)}</dd>` : ""}${
-      l.who ? `<dt>Who to write to</dt><dd>${esc(l.who)}</dd>` : ""}${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`;
+    const site = plainDomain(l.d) ? `<a href="https://${esc(l.d)}" rel="noopener" target="_blank">${esc(l.w || l.d)}</a>` : esc(l.w);
+    const quotes = l.ev.map(e => `<div class="ev"><p class="claim">${esc(e.claim)}</p><blockquote>“${esc(e.q)}”</blockquote>${
+      webLink(e.u) ? `<a href="${esc(e.u)}" rel="noopener" target="_blank">${esc(host(e.u) || "the page")}</a>` : ""}</div>`);
+    const proof = quotes.slice(0, 2).join("") + (quotes.length > 2 ? `<details class="more"><summary>${quotes.length - 2} more</summary>${quotes.slice(2).join("")}</details>` : "");
+    const next = (l.who ? `<div><dt>Contact</dt><dd>${esc(l.who)}</dd></div>` : "") + (l.first ? `<div class="line"><dt>Opening line</dt><dd>${esc(l.first)}</dd></div>` : "");
+    return `<article class="lead deep"><div class="who">${mark(l)}<h3>${esc(l.n)}</h3><p class="where">${site}</p>${
+      l.conf ? `<p class="conf">Confidence: ${esc(l.conf)}</p>` : ""}</div><div class="what">${
+      l.head ? `<p class="head">${esc(l.head)}</p>` : ""}${l.plain ? `<p class="plain">${esc(l.plain)}</p>` : ""}${
+      proof ? `<div class="proof"><h4>Proof</h4>${proof}</div>` : ""}${next ? `<dl class="next">${next}</dl>` : ""}</div></article>`;
   }
   return `<article class="lead"><div class="co">${mark(l)}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${seen(l)}</p></div><div class="clip">${esc(l.pre || "")}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">${!l.kind || l.kind === "job" ? "Read their post" : "Read the source"}</a></div>${
        (l.checks || []).length ? `<ul class="checks">${l.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}<dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`;
@@ -28,12 +34,12 @@ function leadHtml(l) {
 
 // A run's state as the page says it: the line to show, where it sits on the strip, whether watching ends.
 const DEEP_LINES = {
-  queued: "You're in line. Runs go one at a time. The steps show up here once yours starts, so keep this link.",
+  queued: "In line. The result will be at this link.",
   not_run: "This request was not run.",
   starting: "Starting",
-  ahead: "Another run is ahead of this one. Yours starts when it ends.",
-  running: "Searching and reading now. It takes about 5 minutes, then a final check. You can leave and come back to this link.",
-  asking: "The search has a question for you. Without an answer it goes on in about 10 minutes.",
+  ahead: "Another run is ahead of yours.",
+  running: "Takes about 5 minutes. The result stays at this link.",
+  asking: "With no answer in 10 minutes, the search goes on without it.",
   checking: "Final check before the result is shown.",
   slow: "The final check is taking longer than usual. The result will be at this link.",
   stopped: "This run was stopped.",
@@ -56,22 +62,35 @@ function deepState(p) {
 }
 
 // The strip above the steps. n is the stage going on now; 4 means all are done, -1 means the run ended without a result.
-const STAGES = ["Request received", "In line", "Searching and reading", "Final check"];
+const STAGES = ["Received", "In line", "Searching", "Final check"];
 function stagesHtml(n) {
   return STAGES.map((label, i) => {
     const c = n < 0 ? (i ? "off" : "done") : i < n ? "done" : i === n ? "now" : "todo";
-    return `<li class="${c}"${c === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true"></span><span>${label}</span></li>`;
+    return `<li class="${c}"${c === "now" ? ' aria-current="step"' : ""}>${label}</li>`;
   }).join("");
 }
 
-// One step of a run as the console shows it: what was done, and on what.
-const VERBS = {Searching: "search", Reading: "read", Submitting: "submit"};
+// One step of a run as the page shows it: what was done, and on what.
+const VERBS = {Searching: "Search", Reading: "Read", Submitting: "Submit"};
 function stepParts(line) {
   const m = String(line ?? "").match(/^([A-Z][a-z]+)(?::\s*|\s+|$)([\s\S]*)$/);
   if (!m || !VERBS[m[1]]) return {verb: "", arg: String(line ?? "")};
   return {verb: VERBS[m[1]], arg: m[2].replace(/^https?:\/\/(www\.)?/i, "")};
 }
 const stepHtml = line => { const p = stepParts(line); return `<span class="verb">${esc(p.verb)}</span><span class="arg">${esc(p.arg)}</span>`; };
+
+// The two counters beside the steps. A reading step names one page and says how many more came with it.
+function countsText(steps) {
+  let searches = 0, read = 0;
+  for (const line of steps) {
+    const p = stepParts(line);
+    if (p.verb === "Search") searches++;
+    if (p.verb === "Read") read += 1 + Number((p.arg.match(/ and (\d+) more$/) || [0, 0])[1]);
+  }
+  return [searches && `${searches} ${searches === 1 ? "search" : "searches"}`, read && `${read} ${read === 1 ? "page" : "pages"} read`].filter(Boolean);
+}
+
+const resultTitle = (n, domain) => `${n === 0 ? "No companies" : n === 1 ? "1 company" : n + " companies"} for ${domain}`;
 
 // What the page says when a request is refused.
 function requestError(status, data) {
@@ -98,11 +117,12 @@ function questionsHtml(qs) {
 const answersPayload = (picked, n) => Object.keys(picked).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < n).sort((a, b) => a - b)
   .map(i => ({i, a: String(picked[i] ?? "").trim().slice(0, 200)})).filter(x => x.a);
 
-if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, requestError, questionsHtml, answersPayload}; break home; }
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, countsText, resultTitle, logoOk, requestError, questionsHtml, answersPayload}; break home; }
 
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
 const $ = id => document.getElementById(id);
 const clean = v => v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, "");
+const HOME_TITLE = $("titleText").textContent;
 let token = 0, cur = null;   // token cancels what an older request was doing when a new one starts
 let deepLink = null;         // {code, dom} when this page was opened through a link with a code
 
@@ -113,19 +133,32 @@ async function api(body) {
   } catch { return {status: 0, data: {}}; }
 }
 
+// The page is one of three things: the form ("start"), a run, or a result. The heading names what is on screen.
+function view(name, title) {
+  document.body.dataset.view = name;
+  $("q").hidden = name !== "start";
+  $("titleText").textContent = title;
+}
+function titleLogo(src) {
+  const img = $("titleLogo"), ok = logoOk(src);
+  if (ok) img.src = src; else img.removeAttribute("src");
+  img.hidden = !ok;
+}
+
 function reset() {
   token++;
+  view("start", HOME_TITLE); titleLogo("");
   $("status").hidden = true; $("status").classList.remove("bad"); $("acts").innerHTML = "";
-  $("feedbox").hidden = true; $("feed").innerHTML = "";
+  $("run").hidden = true; $("feed").innerHTML = ""; $("counts").innerHTML = "";
   qClear();
   $("out").hidden = true; $("msg").hidden = true;
-  $("ask").hidden = false; $("done").hidden = true; $("share").hidden = true;
+  $("ask").hidden = false; $("done").hidden = true; $("share").innerHTML = "";
   $("go").disabled = false;
 }
 
 function say(text) { $("msg").textContent = text; $("msg").hidden = false; $("go").disabled = false; }
 
-// The run's questions sit in the status box. Send and Skip each post once; the box then turns into a short note.
+// The run's questions sit under the status line. Send and Skip each post once; the box then turns into a short note.
 function qClear() { const box = $("qs"); box.hidden = true; box.innerHTML = ""; delete box.dataset.open; }
 function qNote(text, list = []) {
   const box = $("qs"); delete box.dataset.open; box.hidden = false;
@@ -158,13 +191,12 @@ function askBox(qs, runId, my) {
   box.querySelector(".skip").addEventListener("click", () => send([]));
 }
 
-function shareLink(path) {
-  const el = $("share");
-  if (!path) { el.hidden = true; return; }
-  const url = location.origin + path;
-  el.innerHTML = `Your results have their own page: <a href="${esc(path)}">${esc(url.replace(/^https?:\/\//, ""))}</a> <button class="plain" type="button">Copy link</button>`;
-  el.querySelector("button").addEventListener("click", e => navigator.clipboard.writeText(url).then(() => { e.target.textContent = "Copied"; }));
-  el.hidden = false;
+// One button that copies this page's address. It is added once to the place given.
+function copyLink(el, path) {
+  if (el.firstChild) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "plain copy"; b.textContent = "Copy link";
+  b.addEventListener("click", () => navigator.clipboard.writeText(location.origin + path).then(() => { b.textContent = "Copied"; }));
+  el.appendChild(b);
 }
 
 // A result page from the earlier, shorter search: /r/<run id>. Links already sent keep working.
@@ -172,83 +204,66 @@ async function sharedPage() {
   const m = location.pathname.match(/^\/r\/([0-9a-f-]{36})$/);
   if (!m) return;
   const {status, data} = await api({action: "saved", run_id: m[1]});
-  if (status !== 200) return say("That result page doesn't exist or has expired. Try the tool on your own company.");
+  if (status !== 200) return say("That result page doesn't exist or has expired.");
   cur = data.domain; $("domain").value = ""; window.__left = data.skipped || [];
-  show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
-    `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source. Try it on your own company above.`);
-  $("share").hidden = true;
-  document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
+  show(data.domain, data.leads || [], data.date);
 }
 
-function show(title, leads, sub) {
-  $("go").disabled = false;
-  $("outTitle").textContent = title;
-  $("outSub").textContent = sub;
+function show(domain, leads, date) {
+  const title = resultTitle(leads.length, domain);
+  view("result", title);
+  $("status").hidden = true;
+  $("outSub").textContent = date ? `Found on ${date}.` : "";
   $("leads").innerHTML = leads.map(leadHtml).join("");
   const gone = window.__left || [];
-  $("left").innerHTML = gone.length ? `<details><summary>Why ${gone.length} others didn't make the list</summary><ul>${gone.map(g => `<li>${esc(g)}</li>`).join("")}</ul></details>` : "";
+  $("left").innerHTML = gone.length ? `<details><summary>${gone.length} left out</summary><ul>${gone.map(g => `<li>${esc(g)}</li>`).join("")}</ul></details>` : "";
+  if (!$("email").value) $("email").value = $("mail").value.trim();
   $("out").hidden = false;
+  document.title = title + " | Sergey Kudelin";
 }
 
-function copyButton(path) {
-  if ($("acts").firstChild) return;
-  const b = document.createElement("button"); b.type = "button"; b.className = "plain copy"; b.textContent = "Copy the link to this page";
-  b.addEventListener("click", () => navigator.clipboard.writeText(location.origin + path).then(() => { b.textContent = "Copied"; }));
-  $("acts").appendChild(b);
-}
-// The run's steps live in a window of fixed height that follows the newest one, unless the visitor has scrolled back.
+// The run's steps, newest on top, in a window of fixed height.
 function feedAdd(line) {
-  const feed = $("feed"), follow = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
   const li = document.createElement("li"); li.innerHTML = stepHtml(line);
-  feed.insertBefore(li, feed.querySelector(".cur"));
-  $("feedbox").hidden = false;
-  if (follow) feed.scrollTop = feed.scrollHeight;
-}
-function feedCursor(on) {
-  const feed = $("feed"), cur = feed.querySelector(".cur");
-  if (on && !cur) { feed.insertAdjacentHTML("beforeend", `<li class="cur"><span class="verb" aria-hidden="true">▍</span><span class="arg">working</span></li>`); $("feedbox").hidden = false; feed.scrollTop = feed.scrollHeight; }
-  if (!on && cur) cur.remove();
-  const n = feed.querySelectorAll("li:not(.cur)").length;
-  $("feedcap").textContent = n === 1 ? "1 step" + (on ? " so far" : "") : `${n} steps` + (on ? " so far" : "");
+  $("feed").prepend(li); $("feed").scrollTop = 0;
+  $("run").hidden = false;
 }
 const closeQuestions = () => { if ($("qs").dataset.open) qClear(); };
 
 // Show a run and keep it current. `pressed` is true when the visitor started it on this page just now. Its page: /d/<run id>
 async function deepWatch(runId, dom, pressed) {
   reset(); const my = token; cur = dom; if (dom) $("domain").value = dom; $("go").disabled = true;
+  view("run", dom || "");
   if (location.pathname !== "/d/" + runId) history.replaceState(null, "", "/d/" + runId);
-  const box = $("status");
-  let shown = 0, answered = false, misses = 0, line = "", asked = false;
+  const box = $("status"), steps = [];
+  let answered = false, misses = 0, line = "", asked = false, wantLogo = true;
   const paint = s => { $("stages").innerHTML = stagesHtml(s.stage); $("state").textContent = line = s.line; box.classList.toggle("bad", s.bad); box.hidden = false; };
   if (pressed) paint(deepState({state: "starting"}));
   for (;;) {
-    const {status, data} = await api({action: "deep_progress", run_id: runId});
+    const {status, data} = await api(wantLogo ? {action: "deep_progress", run_id: runId, logo: true} : {action: "deep_progress", run_id: runId});
     if (my !== token) return;
-    if (status === 404 && !answered) { reset(); return say("That page doesn't exist. Try the tool on your own company."); }
+    if (status === 404 && !answered) { reset(); return say("That page doesn't exist."); }
     let pause = 3000;
     if (status !== 200 && ++misses === 3) { $("state").textContent = DEEP_LINES.offline; box.hidden = false; }
     if (status === 200 && misses) { misses = 0; if (line) $("state").textContent = line; }
     if (status === 200) {   // any other answer: keep what is on the page and ask again
-      const s = deepState(data), cold = !answered && !pressed;
+      const s = deepState(data);
       answered = true;
-      if (!cur) { cur = data.domain; $("domain").value = data.domain; }
+      if (wantLogo) { wantLogo = false; titleLogo(data.logo); }
+      if (!cur) { cur = data.domain; $("domain").value = data.domain; $("titleText").textContent = data.domain; }
       if (data.state === "released") {
-        closeQuestions(); $("acts").innerHTML = ""; feedCursor(false);
-        if (cold) box.hidden = true; else paint(s);
+        closeQuestions();
         window.__left = data.skipped || [];
-        show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
-          `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source.`);
-        shareLink("/d/" + runId);
-        document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
+        show(data.domain, data.leads || [], data.date);
+        copyLink($("share"), "/d/" + runId);
         return;
       }
       paint(s);
-      for (const l of (data.steps || []).slice(shown)) { feedAdd(l); shown++; }
+      for (const l of (data.steps || []).slice(steps.length)) { feedAdd(l); steps.push(l); }
+      $("counts").innerHTML = countsText(steps).map(t => `<p>${esc(t)}</p>`).join("");
       const qs = data.state === "running" ? data.questions || [] : [];
-      if (shown || data.state === "running") feedCursor(data.state === "running" && !qs.length);   // no "working" line while it waits on a question
-      if (s.done) { closeQuestions(); $("acts").innerHTML = ""; $("go").disabled = false; return; }
-      copyButton("/d/" + runId);
-      if (data.state === "queued") $("go").disabled = false;
+      if (s.done) { closeQuestions(); $("acts").innerHTML = `<a href="/">New search</a>`; return; }
+      copyLink($("acts"), "/d/" + runId);
       if (qs.length && !asked) { asked = true; askBox(qs, runId, my); }
       if (!qs.length && $("qs").dataset.open) qNote("The search went on without answers.");
       pause = s.pause;

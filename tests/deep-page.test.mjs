@@ -10,13 +10,13 @@ const { deepState, leadHtml, esc } = globalThis.__deep;
 
 test("each state has its exact line", () => {
   assert.equal(deepState({state: "starting"}).line, "Starting");
-  assert.equal(deepState({state: "ahead"}).line, "Another run is ahead of this one. Yours starts when it ends.");
-  assert.equal(deepState({state: "running"}).line, "Searching and reading now. It takes about 5 minutes, then a final check. You can leave and come back to this link.");
+  assert.equal(deepState({state: "ahead"}).line, "Another run is ahead of yours.");
+  assert.equal(deepState({state: "running"}).line, "Takes about 5 minutes. The result stays at this link.");
   assert.equal(deepState({state: "checking"}).line, "Final check before the result is shown.");
   assert.equal(deepState({state: "checking", slow_check: true}).line, "The final check is taking longer than usual. The result will be at this link.");
   assert.equal(deepState({state: "stopped"}).line, "This run was stopped.");
   assert.equal(deepState({state: "released"}).line, "Done");
-  assert.equal(deepState({state: "queued"}).line, "You're in line. Runs go one at a time. The steps show up here once yours starts, so keep this link.");
+  assert.equal(deepState({state: "queued"}).line, "In line. The result will be at this link.");
   assert.equal(deepState({state: "not_run"}).line, "This request was not run.");
   assert.equal(deepState({state: "offline"}).line, "Can't reach the server right now. Still trying.");
 });
@@ -38,7 +38,7 @@ test("no state offers another kind of run, and each says how soon to ask again",
 
 test("a run with a question says so, and only while it is going", () => {
   const q = [{q: "Who buys it?", options: []}];
-  assert.equal(deepState({state: "running", questions: q}).line, "The search has a question for you. Without an answer it goes on in about 10 minutes.");
+  assert.equal(deepState({state: "running", questions: q}).line, "With no answer in 10 minutes, the search goes on without it.");
   assert.equal(deepState({state: "running", questions: q}).stage, 2);
   assert.equal(deepState({state: "running", questions: []}).line, deepState({state: "running"}).line);
   assert.equal(deepState({state: "checking", questions: q}).line, "Final check before the result is shown.");
@@ -71,28 +71,30 @@ test("a result card shows every field as text, never as markup", () => {
     ev: [{claim: BAD, q: BAD, u: "https://acme.com/a?x=<b>&y=\"1\"", t: BAD}]});
   assert.ok(!html.includes("<img src=x"), "raw markup got through");
   assert.ok(!/onerror=alert\(1\)>/.test(html.replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, "")), "markup survived outside an escaped copy");
-  assert.equal((html.match(/&lt;img src=x onerror=alert\(1\)&gt;/g) || []).length, 10);
+  assert.equal((html.match(/&lt;img src=x onerror=alert\(1\)&gt;/g) || []).length, 9);
   assert.ok(html.includes(`href="https://acme.com/a?x=&lt;b&gt;&amp;y=&quot;1&quot;"`));
 });
 
 test("a source link is drawn only for an http or https address", () => {
   const card = u => leadHtml({n: "Acme", d: "acme.com", w: "acme.com", head: "h", plain: "p", why: "w", who: "", first: "", conf: "low", ev: [{claim: "c", q: "q", u, t: ""}]});
-  assert.ok(card("https://acme.com/jobs").includes("<a href="));
-  for (const u of ["", "javascript:alert(1)", "data:text/html,x", "//evil.example", " https://x.example", undefined, null, 5]) assert.ok(!card(u).includes("<a "), String(u));
+  const proof = u => card(u).split('class="proof"')[1];   // the part after the company's own site link
+  assert.ok(proof("https://acme.com/jobs").includes('<a href="https://acme.com/jobs"'));
+  for (const u of ["", "javascript:alert(1)", "data:text/html,x", "//evil.example", " https://x.example", undefined, null, 5]) assert.ok(!proof(u).includes("<a "), String(u));
 });
 
-test("a deep card shows the claim, the quote and the summary rows; empty rows are left out", () => {
+test("a deep card shows the headline, the proof and who to write to; empty parts are left out", () => {
   const html = leadHtml({n: "Acme", d: "acme.com", w: "acme.com", head: "The headline", plain: "Plain words", why: "Why now text", who: "", first: "", conf: "medium",
     ev: [{claim: "Claim one", q: "quote one", u: "https://a.example", t: "T"}, {claim: "Claim two", q: "quote two", u: "", t: ""}]});
-  for (const s of ["Acme", "The headline", "Claim one", "<mark>quote one</mark>", "<mark>quote two</mark>", "Plain words", "Why now text", "How sure: medium"]) assert.ok(html.includes(s), s);
-  assert.ok(!html.includes("Who to write to") && !html.includes("First line"));
+  for (const s of ["Acme", "The headline", "Claim one", "<blockquote>“quote one”</blockquote>", "<blockquote>“quote two”</blockquote>", "Plain words", "Confidence: medium", ">Proof<"]) assert.ok(html.includes(s), s);
+  assert.ok(!html.includes("Contact") && !html.includes("Opening line") && !html.includes("<dl"));
+  assert.ok(!html.includes("Why now text"), "the card has one reason, the headline");
 });
 
 test("a source link names the site it leads to", () => {
   const html = leadHtml({n: "Acme", d: "acme.com", w: "acme.com", head: "h", plain: "", why: "", who: "", first: "", conf: "low",
     ev: [{claim: "c", q: "q", u: "https://www.Blog.Example.org/post?x=1", t: ""}, {claim: "c", q: "q", u: "http://news.example.com/x", t: ""}]});
-  assert.ok(html.includes(">Source: blog.example.org</a>"), html);
-  assert.ok(html.includes(">Source: news.example.com</a>"));
+  assert.ok(html.includes(">blog.example.org</a>"), html);
+  assert.ok(html.includes(">news.example.com</a>"));
 });
 
 test("the request errors have plain words", () => {
@@ -125,28 +127,74 @@ test("the strip marks what is done, what is going on and what is ahead", () => {
   assert.deepEqual(classes(3), ["done", "done", "done", "now"]);
   assert.deepEqual(classes(4), ["done", "done", "done", "done"]);
   assert.deepEqual(classes(-1), ["done", "off", "off", "off"]);
-  for (const label of ["Request received", "In line", "Searching and reading", "Final check"]) assert.ok(stagesHtml(1).includes(label), label);
+  for (const label of ["Received", "In line", "Searching", "Final check"]) assert.ok(stagesHtml(1).includes(label), label);
   assert.ok(stagesHtml(2).includes('aria-current="step"'));
 });
 
 test("a step is split into what was done and on what", () => {
   const { stepParts } = globalThis.__deep;
-  assert.deepEqual(stepParts("Searching: web scraping API customers"), {verb: "search", arg: "web scraping API customers"});
-  assert.deepEqual(stepParts("Reading: https://www.example.com/customers and 2 more"), {verb: "read", arg: "example.com/customers and 2 more"});
-  assert.deepEqual(stepParts("Searching"), {verb: "search", arg: ""});
-  assert.deepEqual(stepParts("Submitting the 5 companies"), {verb: "submit", arg: "the 5 companies"});
+  assert.deepEqual(stepParts("Searching: web scraping API customers"), {verb: "Search", arg: "web scraping API customers"});
+  assert.deepEqual(stepParts("Reading: https://www.example.com/customers and 2 more"), {verb: "Read", arg: "example.com/customers and 2 more"});
+  assert.deepEqual(stepParts("Searching"), {verb: "Search", arg: ""});
+  assert.deepEqual(stepParts("Submitting the 5 companies"), {verb: "Submit", arg: "the 5 companies"});
   assert.deepEqual(stepParts("Something else: happened"), {verb: "", arg: "Something else: happened"});
 });
 
 test("a step row shows its text as text, never as markup", () => {
   const { stepHtml } = globalThis.__deep;
-  assert.equal(stepHtml("Searching: a <b>c"), '<span class="verb">search</span><span class="arg">a &lt;b&gt;c</span>');
+  assert.equal(stepHtml("Searching: a <b>c"), '<span class="verb">Search</span><span class="arg">a &lt;b&gt;c</span>');
   assert.equal(stepHtml("<img src=x onerror=alert(1)>"), '<span class="verb"></span><span class="arg">&lt;img src=x onerror=alert(1)&gt;</span>');
 });
 
 test("a quick-search card is drawn as before", () => {
   const html = leadHtml({n: "Acme", w: "Berlin", q: "the quote", pre: "before ", u: "https://jobs.example/1", posted: "Dec 3", why: "why", who: "who", checks: ["open"], logo: ""});
   assert.equal(html, `<article class="lead"><div class="co"><span class="mono" aria-hidden="true">A</span><div><h3>Acme</h3><p class="where">Berlin</p></div><p class="open">Job post, Dec 3, still open</p></div><div class="clip">before <mark>the quote</mark><br><a href="https://jobs.example/1" rel="noopener" target="_blank">Read their post</a></div><ul class="checks"><li>open</li></ul><dl><dt>Why now</dt><dd>why</dd><dt>Who to write to</dt><dd>who</dd></dl></article>`);
+});
+
+test("a deep card names the person and the opening line when the run gave them", () => {
+  const html = leadHtml({n: "Acme", d: "acme.com", w: "acme.com", head: "h", plain: "p", who: "Ann, CTO", first: "Ann, a line", conf: "", ev: []});
+  assert.ok(html.includes("<dt>Contact</dt><dd>Ann, CTO</dd>"));
+  assert.ok(html.includes("<dt>Opening line</dt><dd>Ann, a line</dd>"));
+  assert.ok(!html.includes("Confidence") && !html.includes(">Proof<"));
+});
+
+test("a deep card links the company's site only when the domain is a plain one", () => {
+  const card = d => leadHtml({n: "Acme", d, w: d, head: "h", plain: "", who: "", first: "", conf: "", ev: []});
+  assert.ok(card("acme.com").includes('<a href="https://acme.com" rel="noopener" target="_blank">acme.com</a>'));
+  for (const d of ["", "javascript:alert(1)", "acme.com/x", "a b.com", '"><b>']) assert.ok(!card(d).includes("<a "), d);
+});
+
+test("the counters say how many searches ran and how many pages were read", () => {
+  const { countsText } = globalThis.__deep;
+  assert.deepEqual(countsText([]), []);
+  assert.deepEqual(countsText(["Searching: a"]), ["1 search"]);
+  assert.deepEqual(countsText(["Reading: https://a.example"]), ["1 page read"]);
+  assert.deepEqual(countsText(["Reading: https://a.example and 3 more", "Searching: a", "Searching: b", "Reading: https://b.example", "Something else"]), ["2 searches", "5 pages read"]);
+  assert.deepEqual(countsText(["Reading: https://a.example and 1 more", "Submitting the 5 companies"]), ["2 pages read"]);
+});
+
+test("the result is named by how many companies it has and for whom", () => {
+  const { resultTitle } = globalThis.__deep;
+  assert.equal(resultTitle(5, "acme.com"), "5 companies for acme.com");
+  assert.equal(resultTitle(1, "acme.com"), "1 company for acme.com");
+  assert.equal(resultTitle(0, "acme.com"), "No companies for acme.com");
+});
+
+test("a logo is shown only when it is an image the server packed itself", () => {
+  const { logoOk } = globalThis.__deep;
+  assert.equal(logoOk("data:image/png;base64,iVBORw0KGgo="), true);
+  assert.equal(logoOk("data:image/x-icon;base64,AAABAA=="), true);
+  for (const u of ["", null, undefined, 5, "https://evil.example/a.png", "data:text/html;base64,PGI+", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,abc\" onerror=\"x"]) assert.equal(logoOk(u), false, String(u));
+});
+
+test("a deep card shows two quotes and keeps the rest one press away", () => {
+  const ev = n => Array.from({length: n}, (_, i) => ({claim: "c" + i, q: "q" + i, u: "", t: ""}));
+  const card = n => leadHtml({n: "Acme", d: "acme.com", w: "acme.com", head: "h", plain: "", who: "", first: "", conf: "", ev: ev(n)});
+  assert.ok(!card(2).includes("<details"));
+  const five = card(5), [shown, rest] = five.split("<details");
+  assert.ok(shown.includes("“q0”") && shown.includes("“q1”") && !shown.includes("“q2”"));
+  assert.ok(rest.startsWith(' class="more"><summary>3 more</summary>') && rest.includes("“q2”") && rest.includes("“q4”"));
+  assert.ok(card(3).includes("<summary>1 more</summary>"));
 });
 
 test("esc handles the five characters", () => {

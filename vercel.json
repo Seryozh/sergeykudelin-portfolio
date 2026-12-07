@@ -18,15 +18,15 @@
     },
     {
       "source": "/find",
-      "destination": "/find.html"
+      "destination": "/index.html"
     },
     {
       "source": "/r/:id",
-      "destination": "/find.html"
+      "destination": "/index.html"
     },
     {
       "source": "/d/:id",
-      "destination": "/find.html"
+      "destination": "/index.html"
     }
   ],
   "headers": [

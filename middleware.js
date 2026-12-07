@@ -11,7 +11,7 @@ const PRODUCTION_HOSTS = new Set([
 ]);
 const PAGE_PATHS = new Set([
   // /portfolio/ is only a meta-refresh shell; its destination / sends the alert.
-  "/", "/index.html", "/find", "/find.html",
+  "/", "/index.html", "/find",
   "/soda", "/soda/", "/soda/index.html",
   "/privy", "/privy/", "/privy/index.html",
   ...[

@@ -1489,6 +1489,8 @@ def deep_progress(body, ip_hash, geo):
     steps = r.get("steps") if isinstance(r.get("steps"), list) else []
     out = {"domain": _text(r.get("domain"), 100), "state": _text(r.get("state"), 20), "steps": [t for t in (_text(x, 400) for x in steps[:200]) if t],
            "slow_check": r.get("slow_check") is True, "date": _text(r.get("date"), 40)}
+    if body.get("logo") is True:   # the page asks once, when it first shows the run
+        out["logo"] = logo(out["domain"])
     if out["state"] == "running" and _questions(r.get("questions")):
         out["questions"] = _questions(r.get("questions"))
     if out["state"] == "released":

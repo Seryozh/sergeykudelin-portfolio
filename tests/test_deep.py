@@ -214,3 +214,11 @@ def test_an_answer_that_came_too_late_and_a_failed_database_are_told_apart(db):
     assert find.deep_answer({"run_id": RUN, "answers": [{"i": 0, "a": "x"}]}, "ip", "geo") == (409, {"error": "closed"})
     answers["_status"] = 500
     assert find.deep_answer({"run_id": RUN, "answers": [{"i": 0, "a": "x"}]}, "ip", "geo") == (503, {"error": "unavailable"})
+
+
+def test_progress_adds_the_company_logo_only_when_the_page_asks_for_it(db):
+    _, answers = db
+    answers["site_deep_progress"] = {"domain": "example.com", "state": "running", "steps": [], "date": "Dec 7, 2026", "slow_check": False}
+    assert "logo" not in find.deep_progress({"run_id": RUN}, "ip", "geo")[1]
+    assert "logo" not in find.deep_progress({"run_id": RUN, "logo": "yes"}, "ip", "geo")[1]
+    assert find.deep_progress({"run_id": RUN, "logo": True}, "ip", "geo")[1]["logo"] == "logo:example.com"
