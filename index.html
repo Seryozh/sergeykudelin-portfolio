@@ -16,8 +16,7 @@
 <link rel="icon" href="/assets/favicon.svg?v=sk-v2" type="image/svg+xml">
 <script src="/home-go.js?v=1"></script>
 <style>
-/* Same voice as the tool at /find: white ground, ink and teal from the resume, Avenir Next, one left-aligned column.
-   The one loud thing is a clipping: a real sentence the tool cut from a company's job post, marked with the highlighter. */
+/* Same voice as the tool at /find: white ground, ink and teal from the resume, Avenir Next, one left-aligned column. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1820);--ink:light-dark(#17212B,#e8eef2);--body:light-dark(#2B3641,#c9d3da);--muted:light-dark(#5C6873,#8d9aa5);--rule:light-dark(#DDE2E7,#24323d);--accent:light-dark(#1F5673,#8cc0dc);--mark:light-dark(#d3e7f1,#1d4258);--field:light-dark(#f6f8fa,#15212b)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -33,9 +32,6 @@ h1{color:var(--ink);font-size:clamp(32px,6vw,46px);line-height:1.08;letter-spaci
 .tool{margin:clamp(36px,7vw,56px) 0 0;padding:28px 0 0;border-top:1px solid var(--rule)}
 .tool h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-weight:600;margin:0 0 6px}
 .tool p{margin:0;max-width:36em}
-.tool .clip{margin:22px 0 0;max-width:none;padding:16px 18px;background:var(--field);border-radius:6px;font-size:18px;line-height:1.5;color:var(--ink)}
-.clip mark{background:var(--mark);color:inherit;padding:1px 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.clip small{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
 .go{display:inline-block;margin:22px 0 0;padding:13px 22px;border-radius:8px;background:var(--accent);color:var(--bg);font-weight:600;font-size:16px;text-decoration:none}
 .more{margin:clamp(40px,8vw,64px) 0 0;padding:28px 0 56px;border-top:1px solid var(--rule)}
 .more ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:16px}
@@ -51,12 +47,11 @@ h1{color:var(--ink);font-size:clamp(32px,6vw,46px);line-height:1.08;letter-spaci
 
 <main>
 <h1>I find companies that already need what you sell</h1>
-<p class="lede">I'm Sergey, a GTM engineer. I read what companies write about themselves, in job posts, news and their own pages, and catch the ones that already have the problem. I did this for Fyxed, a rent-advance startup, and for FutureClinic (YC F24).</p>
+<p class="lede">I'm Sergey, a GTM engineer. I read what companies write about themselves, in job posts, news and their own pages, and catch the ones that already have the problem. I did this at FutureClinic (YC F24).</p>
 
 <section class="tool">
 <h2>Find Your Customer</h2>
 <p>Enter your company's website. It finds five companies that need what you sell and shows the sentence that proves it.</p>
-<p class="clip">Founding SDR Lead, who will <mark>Build the outbound stack (CRM, enrichment, sequencing, AI research)</mark><small>Arceus, job post, Nov 18. Found for clay.com.</small></p>
 <a class="go" href="/find">Try it on your company</a>
 </section>
 </main>
