@@ -1175,13 +1175,13 @@ def free_agent(body, ip_hash, geo):
     claim = rpc("site_claim_run", {"p_ip_hash": ip_hash, "p_domain": domain}) or {}
     if not claim.get("ok"):
         return 429, {"limit": claim.get("reason") or "busy"}
-    t0, limit, cap = time.time(), 680, 5.0
+    t0, limit, cap = time.time(), 262, 5.0
     D = Desk(claim["run_id"], {"domain": domain, "sells": ""})
     D.me = ""
     trace, answer = [], None
-    brief = FREE_BRIEF.replace("DOMAIN", domain).replace("MINUTES", "10").replace("TODAY", dt.date.today().isoformat())
+    brief = FREE_BRIEF.replace("DOMAIN", domain).replace("MINUTES", "4").replace("TODAY", dt.date.today().isoformat())
     msgs = [{"role": "user", "content": brief}]
-    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=1, timeout=200)
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=0, timeout=max(30, limit - (time.time() - t0) + 30))
     pin, pout = PRICE[model]
 
     def put(r, text=None):
@@ -1225,7 +1225,7 @@ def free_agent(body, ip_hash, geo):
     while time.time() - t0 < limit and turn < 40:
         turn += 1
         left = limit - (time.time() - t0)
-        if (left < 150 or D.spend["usd"] > cap - 0.8) and not warned:
+        if (left < 95 or D.spend["usd"] > cap - 0.8) and not warned:
             msgs.append({"role": "user", "content": "Time and budget are almost up. Call submit now with the best 5 you have."})
             warned = True
         try:
