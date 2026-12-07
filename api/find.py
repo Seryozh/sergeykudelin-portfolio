@@ -949,6 +949,8 @@ def peers(body, ip_hash, geo):
     if not claim.get("ok"):
         return 429, {"limit": claim.get("reason") or "busy"}
     t0 = time.time()
+    M = JUDGES.get(str(body.get("model") or ""))  # test: one model does every step; default mixes Sonnet and Haiku
+    m_map, m_triage, m_judge = (M, M, M) if M else ("claude-sonnet-5-5", "claude-haiku-5-5", "claude-sonnet-5-5")
     D = Desk(claim["run_id"], {"domain": domain, "sells": ""})
     D.me = ""  # in this run the seller's own pages are evidence too
     today = dt.date.today().isoformat()
@@ -971,7 +973,7 @@ def peers(body, ip_hash, geo):
     D.log(f"Read {domain} and {len(stories)} of its own customer stories")
     m = ask2(PEER_MAP_SYSTEM, f"Homepage ({domain}):\n{home_text}\n\n" + "\n\n".join(
         f"<story id=\"{sid}\" url=\"{D.src[sid]['url']}\">\n{D.src[sid]['text'][:3000]}\n</story>" for sid in stories),
-        PEER_MAP_SCHEMA, "claude-sonnet-5-5", D.spend, effort="low")
+        PEER_MAP_SCHEMA, m_map, D.spend, effort="low", max_tokens=12000, timeout=150, retries=1)
     D.plan["sells"] = m["sells"]
     known = {norm(c["company"]) for c in m["customers"]} | {clean_domain(c["domain"]) for c in m["customers"] if c.get("domain")}
     rivals = [r for r in m["rivals"] if clean_domain(r.get("domain"))][:4]
@@ -1002,7 +1004,7 @@ def peers(body, ip_hash, geo):
                         + (" … ".join(s["hl"]) or s["text"][:500])[:700] for sid, s in D.src.items() if s["kind"] != "story")
     t = ask2(PEER_TRIAGE_SYSTEM, f"Seller: {m['name']} ({domain}). Sells: {m['sells']}\nSeller's customers (leave out): "
              + ", ".join(c["company"] for c in m["customers"]) + "\nRivals (leave out): " + ", ".join(r["company"] for r in rivals)
-             + f"\n\nResults:\n{listing}", PEER_TRIAGE_SCHEMA, "claude-haiku-5-5", D.spend, effort="low")
+             + f"\n\nResults:\n{listing}", PEER_TRIAGE_SCHEMA, m_triage, D.spend, effort="low", timeout=120, retries=1)
     picks = [x for x in t["picks"] if norm(x["company"]) not in known and clean_domain(x.get("domain")) not in known
              and clean_domain(x.get("domain")) not in {clean_domain(r["domain"]) for r in rivals}][:12]
     D.log(f"Shortlisted {len(picks)} companies: " + ", ".join(x["company"] for x in picks))
@@ -1042,14 +1044,14 @@ def peers(body, ip_hash, geo):
         for x, ids in dug)
     judge_user = f"Seller: {m['name']} ({domain}). Sells: {m['sells']}\n\nSeller's customer stories:\n{story_block}\n\nCandidates:\n{cand_block}"
     j = ask2(PEER_JUDGE_SYSTEM.replace("TODAY", today), judge_user,
-             PEER_JUDGE_SCHEMA, "claude-sonnet-5-5", D.spend, effort="medium", max_tokens=20000)
+             PEER_JUDGE_SCHEMA, m_judge, D.spend, effort="medium", max_tokens=20000, timeout=max(60, 285 - (time.time() - t0)), retries=0)
 
     # 5. code checks every quote, then ranks
     out = check_rank(j, D.src)
     top = [c for c in out if c["qualifies"]][:5]
     D.log(f"{len(top)} of {len(out)} passed every required test")
     secs = round(time.time() - t0)
-    result = {"mode": "peers", "seller": m["name"], "sells": m["sells"], "customers": m["customers"], "rivals": rivals,
+    result = {"mode": "peers", "models": [m_map, m_triage, m_judge], "seller": m["name"], "sells": m["sells"], "customers": m["customers"], "rivals": rivals,
               "top": top, "rest": [c for c in out if c not in top], "looked_at": len(D.src), "secs": secs,
               "cost": round(D.spend["usd"], 3), "cost_search": round(D.spend["search"], 3)}
     saved = dict(result, evidence={"system": PEER_JUDGE_SYSTEM.replace("TODAY", today), "user": judge_user,
