@@ -59,7 +59,12 @@ def rpc(fn, args):
 
 
 def exa(path, body):
-    return http("https://api.exa.ai/" + path, body, {"x-api-key": os.environ["EXA_API_KEY"]}, timeout=40)[1] or {}
+    status, data = http("https://api.exa.ai/" + path, body, {"x-api-key": os.environ.get("EXA_API_KEY", "")}, timeout=40)
+    if status != 200:
+        print("search service error:", path, status)
+    elif path == "contents":
+        print("contents statuses:", json.dumps((data or {}).get("statuses"))[:300])
+    return data or {}
 
 
 def telegram(text):
