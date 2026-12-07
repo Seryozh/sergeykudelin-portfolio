@@ -413,7 +413,7 @@ def search(body, ip_hash, geo, counted=False):
 # Cheap models and code do the legwork; the stronger model only plans and judges.
 #   plan (Sonnet) -> 6 searches at once -> shortlist 10 (Haiku) -> deep check each (code) -> strict judge (Sonnet)
 
-PRICE = {"claude-sonnet-5-5": (2 / 1e6, 10 / 1e6), "claude-haiku-5-5": (0.1 / 1e6, 0.5 / 1e6), "claude-opus-5-5": (4 / 1e6, 20 / 1e6)}
+PRICE = {"claude-sonnet-5-5": (2 / 1e6, 10 / 1e6), "claude-haiku-5-5": (0.1 / 1e6, 0.5 / 1e6), "claude-opus-5-5": (4 / 1e6, 20 / 1e6), "claude-fable-5-2": (8 / 1e6, 40 / 1e6)}
 DISCUSSION_SITES = ["reddit.com", "news.ycombinator.com", "indiehackers.com", "biggerpockets.com", "community.hubspot.com"]
 # extra source kinds, each a fixed list of sites Exa searches inside
 KIND_SITES = {
@@ -556,9 +556,9 @@ JUDGE_SCHEMA = obj({"title": S,
                     "skipped": LIST, "note": S})
 
 
-def ask2(system, user, schema, model, spend, effort="low", max_tokens=8000):
+def ask2(system, user, schema, model, spend, effort="low", max_tokens=8000, timeout=110, retries=2):
     """One JSON answer from Sergey's own Anthropic key, with its cost added to spend."""
-    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=110)
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=retries, timeout=timeout)
     msg = client.messages.create(model=model, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}],
                                  output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
     pin, pout = PRICE[model]
@@ -851,7 +851,7 @@ def saved(body, ip_hash, geo):
     r = rpc("site_get_result", {"p_run": run_id})
     if not r or not r.get("result"):
         return 404, {"error": "not_found"}
-    res = r["result"]
+    res = {k: v for k, v in r["result"].items() if k != "evidence"}  # the judge's raw input stays private
     with ThreadPoolExecutor(5) as pool:
         for lead, img in zip(res.get("leads") or [], pool.map(lambda l: logo(l.get("d")), res.get("leads") or [])):
             lead["logo"] = img
@@ -906,8 +906,8 @@ PEER_MAP_SCHEMA = obj({"name": S, "sells": S,
                        "rivals": {"type": "array", "items": obj({"company": S, "domain": S})},
                        "lookalike_queries": LIST, "launch_queries": LIST})
 
-PEER_TRIAGE_SYSTEM = """You shortlist prospects for a B2B seller from search results. Keep up to 12 real companies that could buy
-what the seller sells. Prefer: companies a rival's customer page names (they already pay for this kind of product), companies
+PEER_TRIAGE_SYSTEM = """You shortlist prospects for a B2B seller from search results. Keep 8 to 12 real companies that could buy
+what the seller sells (fewer only if the results truly hold fewer). Prefer: companies a rival's customer page names (they already pay for this kind of product), companies
 whose direct competitor is one of the seller's customers, and companies with a launch in the last 90 days that needs the product.
 Leave out: the seller's own customers, the seller's rivals, the big model labs and search engines, agencies, investors,
 media sites, and anything that is not a company. Give each pick the source ids that mention it."""
@@ -1040,37 +1040,69 @@ def peers(body, ip_hash, geo):
             f"<source id=\"{sid}\" kind=\"{D.src[sid]['kind']}\" date=\"{(D.src[sid]['date'] or '')[:10]}\" url=\"{D.src[sid]['url']}\">\n"
             f"{(D.src[sid]['text'] or ' … '.join(D.src[sid]['hl']))[:2000]}\n</source>" for sid in dict.fromkeys(ids)) + "\n</candidate>"
         for x, ids in dug)
-    j = ask2(PEER_JUDGE_SYSTEM.replace("TODAY", today),
-             f"Seller: {m['name']} ({domain}). Sells: {m['sells']}\n\nSeller's customer stories:\n{story_block}\n\nCandidates:\n{cand_block}",
+    judge_user = f"Seller: {m['name']} ({domain}). Sells: {m['sells']}\n\nSeller's customer stories:\n{story_block}\n\nCandidates:\n{cand_block}"
+    j = ask2(PEER_JUDGE_SYSTEM.replace("TODAY", today), judge_user,
              PEER_JUDGE_SCHEMA, "claude-sonnet-5-5", D.spend, effort="medium", max_tokens=20000)
 
     # 5. code checks every quote, then ranks
-    out = []
-    for c in j["candidates"]:
-        tests, failed = {}, []
-        for k in TEST_KEYS:
-            tv = c[k]
-            ok = tv["pass"]
-            if k != "not_customer" and ok:
-                s = D.src.get(tv["source"])
-                if not s or len(norm(tv["quote"])) < 12 or norm(tv["quote"]) not in norm(s["text"] or " ".join(s["hl"])):
-                    ok, failed = False, failed + [k]
-            tests[k] = {"pass": ok, "quote": tv["quote"] if ok else "", "url": (D.src.get(tv["source"]) or {}).get("url", "") if ok else ""}
-        qualifies = tests["need"]["pass"] and tests["not_customer"]["pass"] and (tests["pays"]["pass"] or tests["peer"]["pass"])
-        score = sum(tests[k]["pass"] for k in TEST_KEYS)
-        out.append({"company": c["company"], "domain": c["domain"], "qualifies": qualifies, "score": score, "tests": tests,
-                    "unproven": failed, "peer_name": c["peer_name"] if tests["peer"]["pass"] else "",
-                    "plain": c["plain"], "ceo": c["ceo"], "who": c["who"], "first_line": c["first_line"]})
-    out.sort(key=lambda c: (c["qualifies"], c["score"], c["tests"]["size"]["pass"]), reverse=True)
+    out = check_rank(j, D.src)
     top = [c for c in out if c["qualifies"]][:5]
     D.log(f"{len(top)} of {len(out)} passed every required test")
     secs = round(time.time() - t0)
     result = {"mode": "peers", "seller": m["name"], "sells": m["sells"], "customers": m["customers"], "rivals": rivals,
               "top": top, "rest": [c for c in out if c not in top], "looked_at": len(D.src), "secs": secs,
               "cost": round(D.spend["usd"], 3), "cost_search": round(D.spend["search"], 3)}
-    rpc("site_save_result", {"p_run": D.run_id, "p_result": result})
+    saved = dict(result, evidence={"system": PEER_JUDGE_SYSTEM.replace("TODAY", today), "user": judge_user,
+                                   "src": {k: {"url": v["url"], "text": v["text"], "hl": v["hl"]} for k, v in D.src.items()}})
+    rpc("site_save_result", {"p_run": D.run_id, "p_result": saved})
+    result["run_id"] = D.run_id
     print(f"peers done: {domain} sources={len(D.src)} cand={len(out)} top={len(top)} cost=${D.spend['usd']:.3f} secs={secs}")
     return 200, result
+
+
+def check_rank(j, src):
+    """Plain code, not AI: every passed test needs a quote that really is in the named source."""
+    out = []
+    for c in j.get("candidates") or []:
+        tests, failed = {}, []
+        for k in TEST_KEYS:
+            tv = c[k]
+            ok = tv["pass"]
+            if k != "not_customer" and ok:
+                s = src.get(tv["source"])
+                if not s or len(norm(tv["quote"])) < 12 or norm(tv["quote"]) not in norm(s["text"] or " ".join(s["hl"])):
+                    ok, failed = False, failed + [k]
+            tests[k] = {"pass": ok, "quote": tv["quote"] if ok else "", "url": (src.get(tv["source"]) or {}).get("url", "") if ok else ""}
+        qualifies = tests["need"]["pass"] and tests["not_customer"]["pass"] and (tests["pays"]["pass"] or tests["peer"]["pass"])
+        score = sum(tests[k]["pass"] for k in TEST_KEYS)
+        out.append({"company": c["company"], "domain": c["domain"], "qualifies": qualifies, "score": score, "tests": tests,
+                    "unproven": failed, "peer_name": c["peer_name"] if tests["peer"]["pass"] else "",
+                    "plain": c["plain"], "ceo": c["ceo"], "who": c["who"], "first_line": c["first_line"]})
+    out.sort(key=lambda c: (c["qualifies"], c["score"], c["tests"]["size"]["pass"]), reverse=True)
+    return out
+
+
+JUDGES = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5", "fable": "claude-fable-5-2"}
+
+
+def peers_replay(body, ip_hash, geo):
+    """Test: give one saved run's exact evidence to another model and score its verdicts the same way."""
+    run_id = str(body.get("run_id") or "")
+    model = JUDGES.get(str(body.get("model") or ""))
+    if not re.match(r"^[0-9a-f-]{36}$", run_id) or not model:
+        return 400, {"error": "bad_request"}
+    ev = ((rpc("site_get_result", {"p_run": run_id}) or {}).get("result") or {}).get("evidence")
+    if not ev:
+        return 404, {"error": "no_evidence"}
+    spend = {"usd": 0.0, "search": 0.0}
+    t0 = time.time()
+    try:
+        j = ask2(ev["system"], ev["user"], PEER_JUDGE_SCHEMA, model, spend, effort="medium", max_tokens=20000, timeout=270, retries=0)
+    except Exception as e:
+        return 200, {"model": model, "error": f"{type(e).__name__}: {str(e)[:300]}", "secs": round(time.time() - t0)}
+    out = check_rank(j, ev["src"])
+    return 200, {"model": model, "secs": round(time.time() - t0), "cost": round(spend["usd"], 4),
+                 "top": [c["company"] for c in out if c["qualifies"]][:5], "candidates": out}
 
 
 def clean_domain(v):
@@ -1079,7 +1111,7 @@ def clean_domain(v):
     return d if DOMAIN_RE.match(d) else ""
 
 
-ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers}
+ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay}
 
 
 class handler(BaseHTTPRequestHandler):
