@@ -914,7 +914,8 @@ media sites, and anything that is not a company. Give each pick the source ids t
 
 PEER_TRIAGE_SCHEMA = obj({"picks": {"type": "array", "items": obj({"company": S, "domain": S, "ids": LIST})}})
 
-PEER_JUDGE_SYSTEM = """You decide which five companies a B2B seller should sell to next, and you must be able to prove it.
+PEER_JUDGE_SYSTEM = """You judge every candidate below for a B2B seller: could the seller sell to them next, and can you prove it?
+Judge all of them, including the weak ones. A clear no with its reason is as useful as a yes.
 For every candidate, fill six tests. Each test has pass (true or false), quote and source.
 A quote must be copied word for word from the named source's text (12 to 300 characters). No quote, no pass.
 1. need: the candidate's own product or launch needs what the seller sells (quote from their site, launch or news).
@@ -1102,12 +1103,15 @@ def peers_replay(body, ip_hash, geo):
     spend = {"usd": 0.0, "search": 0.0}
     t0 = time.time()
     try:
-        j = ask2(ev["system"], ev["user"], PEER_JUDGE_SCHEMA, model, spend, effort="medium", max_tokens=20000, timeout=270, retries=0)
+        system = ev["system"]
+        if body.get("all"):  # test: the newer instructions, which ask for a verdict on every candidate
+            system = PEER_JUDGE_SYSTEM.replace("TODAY", "2026-12-07")
+        j = ask2(system, ev["user"], PEER_JUDGE_SCHEMA, model, spend, effort="medium", max_tokens=20000, timeout=270, retries=0)
     except Exception as e:
         return 200, {"model": model, "error": f"{type(e).__name__}: {str(e)[:300]}", "secs": round(time.time() - t0)}
     out = check_rank(j, ev["src"])
     return 200, {"model": model, "secs": round(time.time() - t0), "cost": round(spend["usd"], 4),
-                 "top": [c["company"] for c in out if c["qualifies"]][:5], "candidates": out}
+                 "top": [c["company"] for c in out if c["qualifies"]][:5], "candidates": out, "raw": j}
 
 
 def clean_domain(v):
