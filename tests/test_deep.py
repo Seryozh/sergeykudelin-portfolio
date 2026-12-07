@@ -16,11 +16,12 @@ RUN = "11111111-1111-4111-8111-111111111111"
 def db(monkeypatch):
     calls, answers = [], {}
 
-    def rpc(fn, args, timeout=8):
+    def rpc_status(fn, args, timeout=8):
         calls.append((fn, args))
-        return answers.get(fn)
+        return answers.get("_status", 200), answers.get(fn)
 
-    monkeypatch.setattr(find, "rpc", rpc)
+    monkeypatch.setattr(find, "rpc_status", rpc_status)
+    monkeypatch.setattr(find, "rpc", lambda fn, args, timeout=8: rpc_status(fn, args, timeout)[1])
     monkeypatch.setattr(find, "logo", lambda d: f"logo:{d}" if d else "")
     return calls, answers
 
@@ -75,6 +76,15 @@ def test_progress_refuses_a_bad_run_id_and_an_unknown_run(db):
     calls, answers = db
     assert find.deep_progress({"run_id": "nope"}, "ip", "geo")[0] == 400
     assert calls == []
+    assert find.deep_progress({"run_id": RUN}, "ip", "geo")[0] == 404
+
+
+def test_progress_tells_a_failed_database_call_from_an_unknown_run(db):
+    calls, answers = db
+    for status in (0, 500, 401):
+        answers["_status"] = status
+        assert find.deep_progress({"run_id": RUN}, "ip", "geo") == (503, {"error": "unavailable"}), status
+    answers["_status"] = 200
     assert find.deep_progress({"run_id": RUN}, "ip", "geo")[0] == 404
 
 

@@ -19,6 +19,10 @@
     {
       "source": "/r/:id",
       "destination": "/index.html"
+    },
+    {
+      "source": "/d/:id",
+      "destination": "/index.html"
     }
   ],
   "headers": [

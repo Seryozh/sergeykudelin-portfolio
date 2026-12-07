@@ -1,9 +1,56 @@
 // Homepage tool. The two examples replay saved results (no cost). Any other website runs live through /api/find.
-{
+home: {
+// ----- pure helpers (no page needed; tests/deep-page.test.mjs loads them) -----
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initial = name => esc((name || "?").trim().charAt(0).toUpperCase());
+const KIND = {news: "News", discussion: "Discussion", company: "Their site", page: "Their site", web: "Web page", reviews: "Review", code: "Code thread", tenders: "Tender", filings: "Filing"};
+function seen(l) {
+  if (!l.kind || l.kind === "job") return l.posted ? "Job post, " + esc(l.posted) + ", still open" : "Job post, still open";
+  return esc(KIND[l.kind] || "Source") + (l.posted ? ", " + esc(l.posted) : "");
+}
+const mark = l => l.logo ? `<img src="${esc(l.logo)}" alt="" width="40" height="40">` : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`;
+const webLink = u => typeof u === "string" && /^https?:\/\//i.test(u);
+
+// One result card. A deep run's card (l.ev) carries several quotes, each with the claim it backs.
+function leadHtml(l) {
+  if (Array.isArray(l.ev)) {
+    return `<article class="lead"><div class="co">${mark(l)}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div>${
+      l.conf ? `<p class="open">How sure: ${esc(l.conf)}</p>` : ""}</div>${l.head ? `<p class="head">${esc(l.head)}</p>` : ""}${
+      l.ev.map(e => `<div class="clip"><span class="claim">${esc(e.claim)}</span><mark>${esc(e.q)}</mark>${
+        webLink(e.u) ? `<br><a href="${esc(e.u)}" rel="noopener" target="_blank">Read the source</a>` : ""}</div>`).join("")
+      }<dl>${l.plain ? `<dt>In plain words</dt><dd>${esc(l.plain)}</dd>` : ""}${l.why ? `<dt>Why now</dt><dd>${esc(l.why)}</dd>` : ""}${
+      l.who ? `<dt>Who to write to</dt><dd>${esc(l.who)}</dd>` : ""}${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`;
+  }
+  return `<article class="lead"><div class="co">${mark(l)}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${seen(l)}</p></div><div class="clip">${esc(l.pre || "")}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">${!l.kind || l.kind === "job" ? "Read their post" : "Read the source"}</a></div>${
+       (l.checks || []).length ? `<ul class="checks">${l.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}<dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`;
+}
+
+// A deep run's state as the page says it: the line to show, whether to offer the quick version, whether watching ends.
+const DEEP_LINES = {
+  starting: "Starting",
+  ahead: "Another run is ahead of this one. Yours starts when it ends.",
+  running: "This is the deep run. It takes about 5 minutes, then a final check. You can leave and come back to this link.",
+  checking: "Final check before the result is shown.",
+  slow: "The final check is taking longer than usual. The result will be at this link.",
+  stopped: "This run was stopped.",
+  released: "Done",
+  offline: "Can't reach the server right now. Still trying.",
+  fallback: "This run did not finish.",
+};
+function deepState(p) {
+  const slow = p.state === "checking" && p.slow_check === true;
+  return {
+    line: DEEP_LINES[slow ? "slow" : p.state] || "",
+    quick: slow || p.state === "stopped" || p.state === "fallback",
+    done: ["released", "stopped", "fallback"].includes(p.state),
+  };
+}
+
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState}; break home; }
+
 const DATA = window.EXAMPLES || {};
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = ms => new Promise(r => setTimeout(r, calm ? 0 : ms));
 const clean = v => v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, "");
@@ -194,8 +241,6 @@ async function live(dom, editedSells) {
   show(data.title || "Companies that need what you sell", leads, "Each quote is copied word for word from its source, and every job post was checked open just now. For a longer list I'd check by hand, leave your email below.");
 }
 
-function initial(name) { return esc((name || "?").trim().charAt(0).toUpperCase()); }
-
 function shareLink(path) {
   const el = $("share");
   if (!path) { el.hidden = true; return; }
@@ -218,37 +263,100 @@ async function sharedPage() {
   document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
 }
 
-const KIND = {news: "News", discussion: "Discussion", company: "Their site", page: "Their site", web: "Web page", reviews: "Review", code: "Code thread", tenders: "Tender", filings: "Filing"};
-function seen(l) {
-  if (!l.kind || l.kind === "job") return l.posted ? "Job post, " + esc(l.posted) + ", still open" : "Job post, still open";
-  return esc(KIND[l.kind] || "Source") + (l.posted ? ", " + esc(l.posted) : "");
-}
-
 function show(title, leads, sub) {
   $("go").disabled = false;
   $("outTitle").textContent = title;
   $("outSub").textContent = sub;
-  $("leads").innerHTML = leads.map(l => `<article class="lead"><div class="co">${l.logo
-      ? `<img src="${esc(l.logo)}" alt="" width="40" height="40">`
-      : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div><p class="open">${seen(l)}</p></div><div class="clip">${esc(l.pre || "")}<mark>${esc(l.q)}</mark><br><a href="${esc(l.u)}" rel="noopener" target="_blank">${!l.kind || l.kind === "job" ? "Read their post" : "Read the source"}</a></div>${
-       (l.checks || []).length ? `<ul class="checks">${l.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}<dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`).join("");
+  $("leads").innerHTML = leads.map(leadHtml).join("");
   const gone = window.__left || [];
   $("left").innerHTML = gone.length ? `<details><summary>Why ${gone.length} others didn't make the list</summary><ul>${gone.map(g => `<li>${esc(g)}</li>`).join("")}</ul></details>` : "";
   $("out").hidden = false;
 }
 
+// ----- deep run: a link with a code starts a longer search. Its steps and its result live at /d/<run id> -----
+let deepLink = null;   // {code, dom} when this page was opened through such a link
+
+function quickButton(li, dom) {
+  if (li.querySelector(".quick")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "plain quick"; b.textContent = "Run the quick version";
+  b.addEventListener("click", () => live(dom));
+  li.lastElementChild.append(" ", b);
+}
+
+// Show a run and keep it current. `pressed` is true when the visitor started it on this page just now.
+async function deepWatch(runId, dom, pressed) {
+  reset(); const my = token; cur = dom; if (dom) $("domain").value = dom; $("go").disabled = true;
+  if (location.pathname !== "/d/" + runId) history.replaceState(null, "", "/d/" + runId);
+  const top = step(`<span class="state">Starting</span>`), busy = step("Working"); busy.hidden = true;
+  let shown = 0, answered = false, misses = 0, line = "Starting";
+  const setLine = t => { top.querySelector(".state").textContent = line = t; };
+  for (;;) {
+    const {status, data} = await api({action: "deep_progress", run_id: runId});
+    if (my !== token) return;
+    if (status === 404 && !answered) { reset(); return say("That page doesn't exist. Try the tool on your own company."); }
+    let pause = 3000;
+    if (status !== 200 && ++misses === 3) top.querySelector(".state").textContent = deepState({state: "offline"}).line;
+    if (status === 200 && misses) { misses = 0; top.querySelector(".state").textContent = line; }
+    if (status === 200) {   // any other answer: keep what is on the page and ask again
+      const s = deepState(data), cold = !answered && !pressed;
+      answered = true;
+      if (!cur) { cur = data.domain; $("domain").value = data.domain; }
+      if (data.state === "released") {
+        if (cold) { $("log").hidden = true; $("log").innerHTML = ""; } else { busy.remove(); setLine(s.line); finish(top); }
+        window.__left = data.skipped || [];
+        show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
+          `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source.`);
+        shareLink("/d/" + runId);
+        document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
+        return;
+      }
+      if (data.state === "fallback" && pressed) return live(cur);   // nothing picked this run up: the quick search runs instead
+      for (const line of (data.steps || []).slice(shown)) { $("log").insertBefore(step(esc(line), false), busy); shown++; }
+      if (s.line) setLine(s.line);
+      busy.hidden = data.state !== "running";
+      if (s.quick) quickButton(top, cur);
+      if (s.done) { busy.remove(); top.classList.remove("now"); top.querySelector(".tick").textContent = "–"; $("go").disabled = false; return; }
+      if (data.slow_check) pause = 10000;
+    }
+    await new Promise(r => setTimeout(r, pause));
+    if (my !== token) return;
+  }
+}
+
+async function deep() {
+  const {code, dom} = deepLink;
+  reset(); const my = token; cur = dom; $("domain").value = dom; $("go").disabled = true;
+  step("Starting");
+  const {status, data} = await api({action: "deep_start", code});
+  if (my !== token) return;
+  if (status !== 200) return live(dom);
+  deepWatch(data.run_id, dom, true);
+}
+
+function deepPage() {
+  const m = location.pathname.match(/^\/d\/([0-9a-f-]{36})$/);
+  if (m) deepWatch(m[1], "", false);
+}
+
 function go(dom) {
   if (!dom) return say("Type your company's website, like yourcompany.com.");
   if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(dom)) return say(`"${dom}" doesn't look like a website. Try something like yourcompany.com.`);
+  if (deepLink && dom === deepLink.dom) return deep();
   if (DATA[dom]) return example(dom);
   live(dom);
 }
 
-function prefill() {
+async function prefill() {
   const q = new URLSearchParams(location.search).get("r") || location.hash.slice(1);
-  if (CODES[q]) { reset(); $("domain").value = CODES[q]; $("domain").focus(); }
+  if (CODES[q]) { reset(); $("domain").value = CODES[q]; $("domain").focus(); return; }
+  if (!/^[a-z0-9]{6,40}$/i.test(q || "")) return;
+  const {status, data} = await api({action: "deep_peek", code: q});
+  if (status !== 200 || !data.domain) return;
+  deepLink = {code: q.toLowerCase(), dom: data.domain};
+  if (data.run_id) return deepWatch(data.run_id, data.domain, false);
+  reset(); $("domain").value = data.domain; $("domain").focus();
 }
-prefill(); addEventListener("hashchange", prefill); sharedPage();
+prefill(); addEventListener("hashchange", prefill); sharedPage(); deepPage();
 
 $("q").addEventListener("submit", e => { e.preventDefault(); go(clean($("domain").value)); });
 document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => example(b.dataset.ex)));

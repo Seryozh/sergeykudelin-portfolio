@@ -54,10 +54,15 @@ def http(url, body=None, headers=None, timeout=15):
         return 0, None
 
 
-def rpc(fn, args, timeout=8):
+def rpc_status(fn, args, timeout=8):
+    """(status, answer). A function that returns nothing answers (200, None); a failed call has another status."""
     url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/" + fn
     key = os.environ["SUPABASE_ANON_KEY"]
-    return http(url, args, {"apikey": key, "Authorization": "Bearer " + key}, timeout=timeout)[1]
+    return http(url, args, {"apikey": key, "Authorization": "Bearer " + key}, timeout=timeout)
+
+
+def rpc(fn, args, timeout=8):
+    return rpc_status(fn, args, timeout)[1]
 
 
 def exa(path, body):
@@ -1423,7 +1428,9 @@ def deep_progress(body, ip_hash, geo):
     run_id = str(body.get("run_id") or "")
     if not RUN_RE.match(run_id):
         return 400, {"error": "bad_run"}
-    r = rpc("site_deep_progress", {"p_run": run_id})
+    status, r = rpc_status("site_deep_progress", {"p_run": run_id})
+    if status != 200:   # the database did not answer: not the same as "no such run"
+        return 503, {"error": "unavailable"}
     if not isinstance(r, dict) or not r.get("state"):
         return 404, {"error": "not_found"}
     steps = r.get("steps") if isinstance(r.get("steps"), list) else []
