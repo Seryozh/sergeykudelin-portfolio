@@ -1114,13 +1114,184 @@ def peers_replay(body, ip_hash, geo):
                  "top": [c["company"] for c in out if c["qualifies"]][:5], "candidates": out, "raw": j}
 
 
+FREE_BRIEF = """So Sergey Kudelin has a personal website, sergeykudelin.com. Sergey is a GTM engineer: he builds the systems that find, research and route a company's next customers. On his site there is a tool called Find Your Customer. A visitor types in a company's website, and the tool comes back with companies that company could sell to, and why.
+
+Someone just entered DOMAIN. So we assume it's someone from there, possibly interested in recruiting Sergey or hiring him. Sergey has in fact applied to DOMAIN for a role on its revenue systems team (lead routing, CRM, agents for sales). Either way, his website is small enough for this one visit to matter immensely. The person reading your answer may be a founder, a head of sales, or the person who would hire Sergey. They know their own market far better than you do.
+
+We need 5 companies DOMAIN can sell to.
+
+What would make the answer great, from that reader's point of view:
+- They haven't already thought of these names themselves, or if they have, you give them a reason to call this month that they didn't have.
+- Each pick holds up when they check it: the proof is on real pages they can open, not your opinion.
+- None of them is already a customer of DOMAIN.
+- A non-technical person could understand why each company is on the list, and DOMAIN's CEO couldn't easily argue with it.
+- Big famous names only count if you can show they actually need this, now.
+A list of the obvious biggest companies in the space, or of companies that already buy from DOMAIN, would embarrass Sergey.
+
+You have these tools:
+- search: Exa web search. You can pick a category (company, news, people, research paper, etc.), limit it to certain sites, exclude sites, and set a date range.
+- read: reads the full text of up to 5 pages at once.
+- submit: hands in the final answer.
+
+There is no set method. First understand DOMAIN properly: what it sells, who buys it and why, who it competes with, what is changing in its market. Then take whatever steps need to be taken. You can be creative about it. You have about MINUTES minutes and a budget of about $5.
+
+In the end, the final output goes through submit, in its standardized format, so the website can actually display the list of 5 companies. Every quote you put in it must be copied word for word from a page you got through search or read, with that page's source id, because code checks each quote before it is shown. Today is TODAY."""
+
+FREE_TOOLS = [
+    {"name": "search", "description": "Exa web search. Returns up to 10 results, each with a source id, title, url, date and the most relevant passages.",
+     "input_schema": {"type": "object", "properties": {
+         "query": {"type": "string", "description": "Describe the page you want to find."},
+         "category": {"type": "string", "enum": ["company", "news", "people", "research paper", "pdf", "personal site", "financial report"]},
+         "include_domains": {"type": "array", "items": {"type": "string"}},
+         "exclude_domains": {"type": "array", "items": {"type": "string"}},
+         "start_date": {"type": "string", "description": "YYYY-MM-DD, only pages published after this"},
+         "num_results": {"type": "integer", "minimum": 1, "maximum": 10}}, "required": ["query"]}},
+    {"name": "read", "description": "Read the full text of up to 5 pages. Give urls; returns each page's text (up to about 6,000 characters) with a source id.",
+     "input_schema": {"type": "object", "properties": {"urls": {"type": "array", "items": {"type": "string"}, "maxItems": 5}}, "required": ["urls"]}},
+    {"name": "submit", "description": "Hand in the final answer: the 5 companies, best first.",
+     "input_schema": obj({
+         "approach": {"type": "string", "description": "In two or three plain sentences: how you went about it and why."},
+         "companies": {"type": "array", "items": obj({
+             "company": S, "domain": S,
+             "headline": {"type": "string", "description": "One line: why this company, now."},
+             "plain": {"type": "string", "description": "Two sentences a non-technical person understands."},
+             "for_the_ceo": {"type": "string", "description": "Two sentences for the seller's CEO: what they use now, why now, size of the prize."},
+             "evidence": {"type": "array", "items": obj({"claim": S, "quote": S, "source": S})},
+             "who": {"type": "string", "description": "Person or team to contact if a source names one, else empty."},
+             "first_line": {"type": "string", "description": "The first sentence of an outreach message."},
+             "confidence": {"type": "string", "enum": ["high", "medium", "low"]}})},
+         "considered_not_picked": {"type": "array", "items": obj({"company": S, "reason": S})}})},
+]
+
+
+def free_agent(body, ip_hash, geo):
+    """Test: one model, the tools and a short brief, no steps. Every step is logged; quotes are checked at the end."""
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        return 503, {"error": "busy"}
+    domain = clean_domain(body.get("domain"))
+    model = JUDGES.get(str(body.get("model") or "fable"))
+    if not domain or not model:
+        return 400, {"error": "bad_request"}
+    claim = rpc("site_claim_run", {"p_ip_hash": ip_hash, "p_domain": domain}) or {}
+    if not claim.get("ok"):
+        return 429, {"limit": claim.get("reason") or "busy"}
+    t0, limit, cap = time.time(), 680, 5.0
+    D = Desk(claim["run_id"], {"domain": domain, "sells": ""})
+    D.me = ""
+    trace, answer = [], None
+    brief = FREE_BRIEF.replace("DOMAIN", domain).replace("MINUTES", "10").replace("TODAY", dt.date.today().isoformat())
+    msgs = [{"role": "user", "content": brief}]
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=1, timeout=200)
+    pin, pout = PRICE[model]
+
+    def put(r, text=None):
+        url = r.get("url") or ""
+        for k, v in D.src.items():
+            if v["url"] == url:
+                if text and len(text) > len(v["text"]):
+                    v["text"] = text
+                return k
+        sid = f"s{len(D.src) + 1}"
+        D.src[sid] = {"url": url, "title": r.get("title") or "", "text": text or r.get("text") or "", "hl": r.get("highlights") or [],
+                      "date": r.get("publishedDate"), "kind": "page"}
+        return sid
+
+    def run_tool(name, a):
+        if name == "search":
+            q = {"query": str(a.get("query", ""))[:500], "type": "auto", "numResults": max(1, min(int(a.get("num_results") or 8), 10)),
+                 "contents": {"highlights": {"query": str(a.get("query", ""))[:500], "numSentences": 3, "highlightsPerUrl": 3}}}
+            if a.get("category"):
+                q["category"] = a["category"]
+            if a.get("include_domains"):
+                q["includeDomains"] = [str(x) for x in a["include_domains"]][:10]
+            elif a.get("exclude_domains"):
+                q["excludeDomains"] = [str(x) for x in a["exclude_domains"]][:10]
+            if a.get("start_date"):
+                q["startPublishedDate"] = str(a["start_date"])[:10] + "T00:00:00.000Z"
+            res = exa_paid("search", q, D.spend).get("results") or []
+            out = []
+            for r in res:
+                sid = put(r)
+                out.append(f'[{sid}] {r.get("title") or ""} | {r.get("url")} | {(r.get("publishedDate") or "")[:10]}\n' + "\n".join("  > " + h for h in (r.get("highlights") or [])))
+            return "\n\n".join(out) or "No results.", len(res)
+        if name == "read":
+            urls = [str(u) for u in (a.get("urls") or [])][:5]
+            res = exa_paid("contents", {"urls": urls, "text": {"maxCharacters": 6000}}, D.spend).get("results") or []
+            out = [f'<source id="{put(r, r.get("text") or "")}" url="{r.get("url")}" date="{(r.get("publishedDate") or "")[:10]}">\n{(r.get("text") or "")}\n</source>' for r in res]
+            return "\n\n".join(out) or "Could not read those pages.", len(res)
+        return "Unknown tool.", 0
+
+    turn, warned = 0, False
+    while time.time() - t0 < limit and turn < 40:
+        turn += 1
+        left = limit - (time.time() - t0)
+        if (left < 150 or D.spend["usd"] > cap - 0.8) and not warned:
+            msgs.append({"role": "user", "content": "Time and budget are almost up. Call submit now with the best 5 you have."})
+            warned = True
+        try:
+            msg = client.messages.create(model=model, max_tokens=16000, tools=FREE_TOOLS, messages=msgs,
+                                         thinking={"type": "adaptive"}, output_config={"effort": "high"})
+        except Exception as e:
+            trace.append({"t": round(time.time() - t0), "error": f"{type(e).__name__}: {str(e)[:300]}"})
+            break
+        D.spend["usd"] += (msg.usage.input_tokens or 0) * pin + (msg.usage.output_tokens or 0) * pout + \
+            (getattr(msg.usage, "cache_read_input_tokens", 0) or 0) * pin * 0.1
+        msgs.append({"role": "assistant", "content": msg.content})
+        said = " ".join(b.text for b in msg.content if b.type == "text").strip()
+        results = []
+        for b in msg.content:
+            if b.type != "tool_use":
+                continue
+            if b.name == "submit":
+                answer = b.input
+                trace.append({"t": round(time.time() - t0), "said": said[:1500], "tool": "submit"})
+                results.append({"type": "tool_result", "tool_use_id": b.id, "content": "Received."})
+                continue
+            try:
+                text, n = run_tool(b.name, b.input)
+            except Exception as e:
+                text, n = f"Tool failed: {type(e).__name__}", 0
+            trace.append({"t": round(time.time() - t0), "said": said[:1500], "tool": b.name, "input": b.input, "got": n,
+                          "usd": round(D.spend["usd"], 3)})
+            D.log(f"{b.name}: {json.dumps(b.input, ensure_ascii=False)[:180]} · {n}")
+            said = ""
+            results.append({"type": "tool_result", "tool_use_id": b.id, "content": text[:30000]})
+        if answer:
+            break
+        if not results:
+            trace.append({"t": round(time.time() - t0), "said": said[:1500], "stop": msg.stop_reason})
+            msgs.append({"role": "user", "content": "Please continue, and finish with submit."})
+            continue
+        msgs.append({"role": "user", "content": results})
+        if D.spend["usd"] > cap:
+            break
+    # code checks every quote against the page it names (or any page, noted)
+    for c in (answer or {}).get("companies") or []:
+        for e in c.get("evidence") or []:
+            q = norm(e.get("quote") or "")
+            s = D.src.get(e.get("source") or "")
+            hit = lambda x: len(q) >= 12 and q in norm((x["text"] or "") + " " + " ".join(x["hl"]))
+            e["verified"] = bool(s and hit(s))
+            e["url"] = (s or {}).get("url", "")
+            if not e["verified"]:
+                e["found_in"] = [k for k, x in D.src.items() if hit(x)][:3]
+        ev = c.get("evidence") or []
+        c["verified"] = f'{sum(e["verified"] for e in ev)}/{len(ev)}'
+    result = {"mode": "free", "model": model, "answer": answer, "trace": trace, "turns": turn, "secs": round(time.time() - t0),
+              "cost": round(D.spend["usd"], 3), "cost_search": round(D.spend["search"], 3), "sources": len(D.src)}
+    rpc("site_save_result", {"p_run": D.run_id, "p_result": dict(result, src={k: {"url": v["url"], "text": v["text"][:6000], "hl": v["hl"]} for k, v in D.src.items()})})
+    print(f"free done {domain} {model} {result['secs']}s ${result['cost']}")
+    result["run_id"] = D.run_id
+    return 200, result
+
+
 def clean_domain(v):
     d = re.sub(r"^https?://", "", str(v or "").strip().lower())
     d = re.sub(r"^www\.", "", d).split("/")[0].split("?")[0]
     return d if DOMAIN_RE.match(d) else ""
 
 
-ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay}
+ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay, "free": free_agent}
 
 
 class handler(BaseHTTPRequestHandler):
