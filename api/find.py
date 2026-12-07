@@ -379,6 +379,8 @@ METHOD = """Sergey's method for finding buyers:
 - Start from the founder's answers. Answers about WHO buys (type of company, size, region) are hard rules.
   Answers about the moment or the team guide where to look first, but do not throw out a strong lead for them.
 - If any text shows a company already uses the founder's own product, it is a customer: leave it out.
+- Unless the answers say otherwise, buyers are in the market the seller serves (usually the United States); leave out
+  companies in other countries.
 - A lead is a company with a CURRENT, SPECIFIC reason to buy, shown in its own words or its own people's words:
   * job post on its own board where the role exists to do the work the product does, or it is the first hire for it,
     or the post says the tool or process is not chosen yet, or it describes the pain;
@@ -415,6 +417,15 @@ PLAN2_SCHEMA = obj({"buyer": S, "conflict": S, "signals": {"type": "array", "ite
                     "searches": {"type": "array", "items": obj({"kind": {"type": "string", "enum": ["jobs", "news", "discussion", "company"]},
                                                                   "query": S, "days": I, "why": S})},
                     "rules": LIST})
+
+WIDEN_SYSTEM = METHOD + """
+
+The first round found too few good candidates. You get the plan, the searches already run, and what was thrown out.
+Write exactly 4 NEW searches that reach the same buyers another way: other wording, another signal kind, a nearby
+moment, smaller or local sources. Keep the who-buys rules; do not repeat a search. Same fields as before; why starts
+with "Looking for"."""
+
+WIDEN_SCHEMA = obj({"searches": PLAN2_SCHEMA["properties"]["searches"]})
 
 TRIAGE_SYSTEM = METHOD + """
 
@@ -568,6 +579,27 @@ def deep_search(body, ip_hash, geo):
     picks = [x for x in t.get("picks", []) if x.get("id") in D.src][:10]
     thrown = ", ".join(f"{x['count']} {x['reason']}" for x in t.get("thrown", []) if x.get("count"))
     D.log(f"Shortlisted {len(picks)} of {len(D.src)}" + (f". Threw out {thrown}" if thrown else ""))
+
+    # 3b. too few? a second round, the way a researcher would widen the net
+    if len(picks) < 6:
+        D.log("Too few solid candidates, so I'm widening the search")
+        done = "\n".join(f"- {x['kind']}: {x['query']}" for x in p["searches"])
+        w = ask2(WIDEN_SYSTEM, f"{company}\nBuyer: {p['buyer']}\nSearches already run:\n{done}\nThrown out: {thrown}",
+                 WIDEN_SCHEMA, "claude-sonnet-5-5", D.spend, effort="low")
+        before = set(D.src)
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(D.run_search, w["searches"][:4]))
+        fresh = [sid for sid in D.src if sid not in before]
+        if fresh:
+            listing2 = "\n".join(f"[{sid}] {D.src[sid]['kind']} | {D.src[sid]['title'][:120]} | {D.src[sid]['url']} | {(D.src[sid]['date'] or '')[:10]} | "
+                                 + (" … ".join(D.src[sid]["hl"]) or D.src[sid]["text"][:400])[:700] for sid in fresh[:40])
+            have = ", ".join(x["company"] for x in picks) or "none"
+            t2 = ask2(TRIAGE_SYSTEM, f"{company}\n\nPlan:\nBuyer: {p['buyer']}\nRules:\n- " + "\n- ".join(p["rules"])
+                      + f"\nAlready picked (do not repeat): {have}\n\nResults:\n{listing2}", TRIAGE_SCHEMA, "claude-haiku-5-5", D.spend, effort="low")
+            names = {x["company"].lower() for x in picks}
+            more = [x for x in t2.get("picks", []) if x.get("id") in D.src and x["company"].lower() not in names]
+            picks = (picks + more)[:10]
+            D.log(f"Second round added {len(more)} candidates")
 
     # 4. deep check each candidate: still open? their own site, their recent news
     pages = exa_paid("contents", {"urls": [D.src[x["id"]]["url"] for x in picks], "text": {"maxCharacters": 5000}}, D.spend)
