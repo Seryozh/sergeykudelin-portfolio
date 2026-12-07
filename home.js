@@ -184,7 +184,7 @@ async function live(dom, editedSells) {
     step("Nothing I could prove word for word", false);
     $("go").disabled = false;
     $("outTitle").textContent = "No clear match this month";
-    $("outSub").textContent = "I only show companies I can prove with their own words and a date, and this time none held up. Leave your email and I'll look by hand.";
+    $("outSub").textContent = (data.note ? data.note + " " : (data.conflict ? data.conflict + " " : "")) + "I only show companies I can prove with their own words and a date. Leave your email and I'll look by hand.";
     $("leads").innerHTML = ""; $("ask").querySelector("h2").textContent = "Want me to look by hand?";
     $("out").hidden = false;
     return;

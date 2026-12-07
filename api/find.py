@@ -193,6 +193,10 @@ def start(body, ip_hash, geo):
 
     page = exa("contents", {"urls": ["https://" + domain], "text": {"maxCharacters": 12000}})
     text = "\n\n".join(r.get("text") or "" for r in page.get("results") or [])[:12000]
+    if len(text) < 200:  # homepage blocked or empty: read what the web has indexed from the same site
+        alt = exa("search", {"query": f"{domain} what the company does, products, pricing, customers", "type": "auto", "numResults": 6,
+                             "includeDomains": [domain], "contents": {"text": {"maxCharacters": 2500}}})
+        text = "\n\n".join(f"{r.get('url')}\n{r.get('text') or ''}" for r in alt.get("results") or [])[:12000]
     if len(text) < 200:
         rpc("site_drop_run", {"p_run": run_id})  # a site we could not read does not use up a run
         telegram(f"🔎 Не смог прочитать сайт: {domain}\nГде: {geo}")
@@ -537,13 +541,17 @@ For each kept lead:
 - against: the honest doubt in one short sentence, or empty.
 - who: the named person if any text names them, with title; else the title to write to and say it is not named.
 - first_line: the first line of a cold email, under 25 words, built on what they published. Plain, no flattery.
+Write every field in English, except quote, which stays in the source's own language.
+note: if you keep no leads, one or two plain sentences to the founder on why public sources did not show these buyers
+and where they would show up instead (e.g. "Most landlords with 1 to 20 units are private people who publish nothing
+about their rentals; local landlord associations and property listings are where they show up."); else empty.
 Also: title (the buyers, plural, and what they need, 4 to 9 plain words) and skipped (up to 6 "Company: reason" lines,
 each reason under 12 words) for candidates you graded weak."""
 
 JUDGE_SCHEMA = obj({"title": S,
                     "leads": {"type": "array", "items": obj({"id": S, "company": S, "domain": S, "grade": {"type": "string", "enum": ["strong", "medium"]},
                                                              "quote": S, "why_now": S, "against": S, "who": S, "first_line": S})},
-                    "skipped": LIST})
+                    "skipped": LIST, "note": S})
 
 
 def ask2(system, user, schema, model, spend, effort="low", max_tokens=8000):
@@ -792,7 +800,7 @@ def finish_run(D, j, alive, p):
     rpc("site_save_result", {"p_run": D.run_id, "p_result": result})
     names = ", ".join(f"{l['n']} ({l['grade']})" for l in leads) or "никого"
     telegram(f"✅ {D.plan['domain']}: {names}\nИсточников: {len(D.src)}, стоило ${D.spend['usd']:.2f}\nhttps://sergeykudelin.com/r/{D.run_id}")
-    return {"leads": leads, "looked_at": len(D.src), "removed": skipped, "title": j.get("title", ""), "agent": True,
+    return {"leads": leads, "looked_at": len(D.src), "removed": skipped, "title": j.get("title", ""), "agent": True, "note": j.get("note", ""),
             "conflict": p.get("conflict", ""), "share": f"/r/{D.run_id}"}
 
 
