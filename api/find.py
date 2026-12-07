@@ -851,7 +851,7 @@ def saved(body, ip_hash, geo):
     r = rpc("site_get_result", {"p_run": run_id})
     if not r or not r.get("result"):
         return 404, {"error": "not_found"}
-    res = {k: v for k, v in r["result"].items() if k != "evidence"}  # the judge's raw input stays private
+    res = {k: v for k, v in r["result"].items() if k not in ("evidence", "state")}  # the judge's raw input stays private
     with ThreadPoolExecutor(5) as pool:
         for lead, img in zip(res.get("leads") or [], pool.map(lambda l: logo(l.get("d")), res.get("leads") or [])):
             lead["logo"] = img
@@ -1114,6 +1114,8 @@ def peers_replay(body, ip_hash, geo):
                  "top": [c["company"] for c in out if c["qualifies"]][:5], "candidates": out, "raw": j}
 
 
+FREE_ROLE = "Who you are: the person a great founder hires as their first head of sales, part investigator who is well versed in web based search, and the way internet works in general, part enterprise seller who is an expert in whatever niche you infer from the brief. You've sold developer infrastructure, so you know a list of names is worthless; what matters is whether someone at that company has a real reason to take the call this month. You're skeptical of easy answers, your own first ideas included. Try to consider any reason as to why the answer you want to provide is wrong, and fix it before actually putting that company on the list."
+
 FREE_BRIEF = """So Sergey Kudelin has a personal website, sergeykudelin.com. Sergey is a GTM engineer: he builds the systems that find, research and route a company's next customers. On his site there is a tool called Find Your Customer. A visitor types in a company's website, and the tool comes back with companies that company could sell to, and why.
 
 Someone just entered DOMAIN. So we assume it's someone from there, possibly interested in recruiting Sergey or hiring him. Sergey has in fact applied to DOMAIN for a role on its revenue systems team (lead routing, CRM, agents for sales). Either way, his website is small enough for this one visit to matter immensely. The person reading your answer may be a founder, a head of sales, or the person who would hire Sergey. They know their own market far better than you do.
@@ -1133,7 +1135,7 @@ You have these tools:
 - read: reads the full text of up to 5 pages at once.
 - submit: hands in the final answer.
 
-There is no set method. First understand DOMAIN properly: what it sells, who buys it and why, who it competes with, what is changing in its market. Then take whatever steps need to be taken. You can be creative about it. You have about MINUTES minutes and a budget of about $5.
+There is no set method. First understand DOMAIN properly: what it sells, who buys it and why, who it competes with, what is changing in its market. Then take whatever steps need to be taken. You can be creative about it.
 
 In the end, the final output goes through submit, in its standardized format, so the website can actually display the list of 5 companies. Every quote you put in it must be copied word for word from a page you got through search or read, with that page's source id, because code checks each quote before it is shown. Today is TODAY."""
 
@@ -1165,24 +1167,45 @@ FREE_TOOLS = [
 
 
 def free_agent(body, ip_hash, geo):
-    """Test: one model, the tools and a short brief, no steps. Every step is logged; quotes are checked at the end."""
+    """Test: one model, a role, the tools and a short brief, no steps. Runs in slices of about 4 minutes
+    (Vercel stops a function at 5): the conversation is saved after every turn and the next call with the
+    same run_id carries on. The model is told nothing about time or money; code stops it at $8."""
     if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
         return 503, {"error": "busy"}
-    domain = clean_domain(body.get("domain"))
-    model = JUDGES.get(str(body.get("model") or "fable"))
-    if not domain or not model:
-        return 400, {"error": "bad_request"}
-    claim = rpc("site_claim_run", {"p_ip_hash": ip_hash, "p_domain": domain}) or {}
-    if not claim.get("ok"):
-        return 429, {"limit": claim.get("reason") or "busy"}
-    t0, limit, cap = time.time(), 262, 5.0
-    D = Desk(claim["run_id"], {"domain": domain, "sells": ""})
-    D.me = ""
-    trace, answer = [], None
-    brief = FREE_BRIEF.replace("DOMAIN", domain).replace("MINUTES", "4").replace("TODAY", dt.date.today().isoformat())
-    msgs = [{"role": "user", "content": brief}]
-    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=0, timeout=max(30, limit - (time.time() - t0) + 30))
+    t0, cap = time.time(), 8.0
+    run_id = str(body.get("run_id") or "")
+    if run_id:  # carry on with a run already started
+        if not re.match(r"^[0-9a-f-]{36}$", run_id):
+            return 400, {"error": "bad_run"}
+        st = (((rpc("site_get_result", {"p_run": run_id}) or {}).get("result") or {}).get("state"))
+        if not st:
+            return 404, {"error": "no_state"}
+        if st.get("done"):
+            return 200, {"status": "done", "run_id": run_id}
+    else:
+        domain = clean_domain(body.get("domain"))
+        model = JUDGES.get(str(body.get("model") or "fable"))
+        effort = str(body.get("effort") or "xhigh")
+        if not domain or not model or effort not in ("low", "medium", "high", "xhigh", "max"):
+            return 400, {"error": "bad_request"}
+        claim = rpc("site_claim_run", {"p_ip_hash": ip_hash, "p_domain": domain}) or {}
+        if not claim.get("ok"):
+            return 429, {"limit": claim.get("reason") or "busy"}
+        run_id = claim["run_id"]
+        brief = FREE_BRIEF.replace("DOMAIN", domain).replace("TODAY", dt.date.today().isoformat())
+        st = {"domain": domain, "model": model, "effort": effort, "system": FREE_ROLE, "msgs": [{"role": "user", "content": brief}],
+              "trace": [], "src": {}, "usd": 0.0, "search": 0.0, "secs": 0, "turn": 0, "warned": False, "done": False, "answer": None,
+              "tokens": {"in": 0, "cache_write": 0, "cache_read": 0, "out": 0}}
+    model = st["model"]
+    D = Desk(run_id, {"domain": st["domain"], "sells": ""})
+    D.me, D.src = "", st["src"]
     pin, pout = PRICE[model]
+    cread = {"claude-fable-5-2": 0.2 / 1e6, "claude-opus-5-5": 0.2 / 1e6, "claude-sonnet-5-5": 0.1 / 1e6}.get(model, pin * 0.1)
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=1, timeout=280)
+
+    def save():
+        st["secs"] += round(time.time() - slice_t)
+        rpc("site_save_result", {"p_run": run_id, "p_result": {"mode": "free", "state": st}})
 
     def put(r, text=None):
         url = r.get("url") or ""
@@ -1221,52 +1244,68 @@ def free_agent(body, ip_hash, geo):
             return "\n\n".join(out) or "Could not read those pages.", len(res)
         return "Unknown tool.", 0
 
-    turn, warned = 0, False
-    while time.time() - t0 < limit and turn < 40:
-        turn += 1
-        left = limit - (time.time() - t0)
-        if (left < 95 or D.spend["usd"] > cap - 0.8) and not warned:
-            msgs.append({"role": "user", "content": "Time and budget are almost up. Call submit now with the best 5 you have."})
-            warned = True
+    slice_t = time.time()
+    while not st["done"] and time.time() - t0 < 150 and st["turn"] < 80:  # a new model call starts only early in the slice
+        st["turn"] += 1
+        T = round(st["secs"] + time.time() - slice_t)
         try:
-            msg = client.messages.create(model=model, max_tokens=16000, tools=FREE_TOOLS, messages=msgs,
-                                         thinking={"type": "adaptive"}, output_config={"effort": "high"})
+            with client.messages.stream(model=model, max_tokens=64000, system=st["system"], tools=FREE_TOOLS, messages=st["msgs"],
+                                        thinking={"type": "adaptive", "display": "summarized"},
+                                        output_config={"effort": st["effort"]}, extra_body={"cache_control": {"type": "ephemeral"}}) as stream:
+                msg = stream.get_final_message()
         except Exception as e:
-            trace.append({"t": round(time.time() - t0), "error": f"{type(e).__name__}: {str(e)[:300]}"})
+            st["turn"] -= 1
+            st["trace"].append({"t": T, "error": f"{type(e).__name__}: {str(e)[:300]}"})
             break
-        D.spend["usd"] += (msg.usage.input_tokens or 0) * pin + (msg.usage.output_tokens or 0) * pout + \
-            (getattr(msg.usage, "cache_read_input_tokens", 0) or 0) * pin * 0.1
-        msgs.append({"role": "assistant", "content": msg.content})
+        u = msg.usage
+        cw, cr = getattr(u, "cache_creation_input_tokens", 0) or 0, getattr(u, "cache_read_input_tokens", 0) or 0
+        st["usd"] += (u.input_tokens or 0) * pin + cw * pin * 1.25 + cr * cread + (u.output_tokens or 0) * pout
+        for k, v in (("in", u.input_tokens), ("cache_write", cw), ("cache_read", cr), ("out", u.output_tokens)):
+            st["tokens"][k] += v or 0
+        st["msgs"].append({"role": "assistant", "content": [b.model_dump(mode="json", exclude_none=True) for b in msg.content]})
+        thought = " ".join(b.thinking for b in msg.content if b.type == "thinking" and b.thinking).strip()
         said = " ".join(b.text for b in msg.content if b.type == "text").strip()
+        step = {"t": T, "turn": st["turn"], "thought": thought[:3000], "said": said[:1500], "tools": [], "stop": msg.stop_reason}
         results = []
         for b in msg.content:
             if b.type != "tool_use":
                 continue
             if b.name == "submit":
-                answer = b.input
-                trace.append({"t": round(time.time() - t0), "said": said[:1500], "tool": "submit"})
+                st["answer"], st["done"] = b.input, True
+                step["tools"].append({"tool": "submit"})
                 results.append({"type": "tool_result", "tool_use_id": b.id, "content": "Received."})
                 continue
             try:
                 text, n = run_tool(b.name, b.input)
             except Exception as e:
                 text, n = f"Tool failed: {type(e).__name__}", 0
-            trace.append({"t": round(time.time() - t0), "said": said[:1500], "tool": b.name, "input": b.input, "got": n,
-                          "usd": round(D.spend["usd"], 3)})
+            step["tools"].append({"tool": b.name, "input": b.input, "got": n})
             D.log(f"{b.name}: {json.dumps(b.input, ensure_ascii=False)[:180]} · {n}")
-            said = ""
             results.append({"type": "tool_result", "tool_use_id": b.id, "content": text[:30000]})
-        if answer:
+        st["search"] = round(st["search"] + D.spend["search"], 4)
+        st["usd"] += D.spend["search"]
+        D.spend["search"] = D.spend["usd"] = 0.0
+        step["usd"] = round(st["usd"], 3)
+        st["trace"].append(step)
+        if st["done"]:
+            st["msgs"].append({"role": "user", "content": results})
             break
         if not results:
-            trace.append({"t": round(time.time() - t0), "said": said[:1500], "stop": msg.stop_reason})
-            msgs.append({"role": "user", "content": "Please continue, and finish with submit."})
-            continue
-        msgs.append({"role": "user", "content": results})
-        if D.spend["usd"] > cap:
-            break
-    # code checks every quote against the page it names (or any page, noted)
-    for c in (answer or {}).get("companies") or []:
+            results = [{"type": "text", "text": "Please continue, and finish with submit."}]
+        if st["usd"] > cap - 1 and not st["warned"]:
+            results.append({"type": "text", "text": "Please wrap up now: call submit with the best 5 you have."})
+            st["warned"] = True
+        st["msgs"].append({"role": "user", "content": results})
+        if st["usd"] > cap:
+            st["done"] = True
+            st["trace"].append({"t": T, "stop": "cost cap"})
+        save()
+    if not st["done"]:
+        save()
+        return 200, {"status": "running", "run_id": run_id, "turns": st["turn"], "cost": round(st["usd"], 3), "secs": st["secs"],
+                     "last": st["trace"][-1] if st["trace"] else None}
+    answer = st["answer"]
+    for c in (answer or {}).get("companies") or []:  # code checks every quote against the page it names (or any page, noted)
         for e in c.get("evidence") or []:
             q = norm(e.get("quote") or "")
             s = D.src.get(e.get("source") or "")
@@ -1277,11 +1316,12 @@ def free_agent(body, ip_hash, geo):
                 e["found_in"] = [k for k, x in D.src.items() if hit(x)][:3]
         ev = c.get("evidence") or []
         c["verified"] = f'{sum(e["verified"] for e in ev)}/{len(ev)}'
-    result = {"mode": "free", "model": model, "answer": answer, "trace": trace, "turns": turn, "secs": round(time.time() - t0),
-              "cost": round(D.spend["usd"], 3), "cost_search": round(D.spend["search"], 3), "sources": len(D.src)}
-    rpc("site_save_result", {"p_run": D.run_id, "p_result": dict(result, src={k: {"url": v["url"], "text": v["text"][:6000], "hl": v["hl"]} for k, v in D.src.items()})})
-    print(f"free done {domain} {model} {result['secs']}s ${result['cost']}")
-    result["run_id"] = D.run_id
+    st["answer"] = answer
+    save()
+    result = {"status": "done", "mode": "free", "model": model, "effort": st["effort"], "answer": answer, "trace": st["trace"],
+              "turns": st["turn"], "secs": st["secs"], "cost": round(st["usd"], 3), "cost_search": st["search"],
+              "tokens": st["tokens"], "sources": len(D.src), "run_id": run_id}
+    print(f"free done {st['domain']} {model} {st['secs']}s ${result['cost']}")
     return 200, result
 
 
