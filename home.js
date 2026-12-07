@@ -1,4 +1,4 @@
-// Homepage tool. The two examples replay saved results (no cost). Any other website runs live through /api/find.
+// The tool at /find. A website and an email ask for a run; the page then shows where the request stands and, in the end, its result.
 home: {
 // ----- pure helpers (no page needed; tests/deep-page.test.mjs loads them) -----
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -26,13 +26,13 @@ function leadHtml(l) {
        (l.checks || []).length ? `<ul class="checks">${l.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}<dl><dt>Why now</dt><dd>${esc(l.why)}</dd>${l.pay ? `<dt>They'll pay</dt><dd>${esc(l.pay)} for a person to do it</dd>` : ""}${l.against ? `<dt>The doubt</dt><dd>${esc(l.against)}</dd>` : ""}<dt>Who to write to</dt><dd>${esc(l.who)}</dd>${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`;
 }
 
-// A deep run's state as the page says it: the line to show, whether to offer the quick version, whether watching ends.
+// A run's state as the page says it: the line to show, where it sits on the strip, whether watching ends.
 const DEEP_LINES = {
-  queued: "Your request is in the queue. Runs are done one at a time, and not every request is run. This page shows the steps when yours starts. Keep this link to come back.",
+  queued: "You're in line. Runs go one at a time, and not every request is run. The steps show up here when yours starts, so keep this link.",
   not_run: "This request was not run.",
   starting: "Starting",
   ahead: "Another run is ahead of this one. Yours starts when it ends.",
-  running: "This is the deep run. It takes about 5 minutes, then a final check. You can leave and come back to this link.",
+  running: "Searching and reading now. It takes about 5 minutes, then a final check. You can leave and come back to this link.",
   checking: "Final check before the result is shown.",
   slow: "The final check is taking longer than usual. The result will be at this link.",
   stopped: "This run was stopped.",
@@ -40,35 +40,50 @@ const DEEP_LINES = {
   offline: "Can't reach the server right now. Still trying.",
   fallback: "This run did not finish.",
 };
+const STAGE = {queued: 1, starting: 1, ahead: 1, running: 2, checking: 3, released: 4};
+const ENDED_BADLY = ["not_run", "stopped", "fallback"];
 function deepState(p) {
-  const slow = p.state === "checking" && p.slow_check === true;
+  const slow = p.state === "checking" && p.slow_check === true, bad = ENDED_BADLY.includes(p.state);
   return {
     line: DEEP_LINES[slow ? "slow" : p.state] || "",
-    quick: slow || ["stopped", "fallback", "queued", "not_run"].includes(p.state),
-    done: ["released", "stopped", "fallback", "not_run"].includes(p.state),
+    stage: bad ? -1 : STAGE[p.state] || 1,
+    bad,
+    done: bad || p.state === "released",
     pause: p.state === "queued" ? 15000 : slow ? 10000 : 3000,   // how long until the page asks again
   };
 }
 
-// What the page says when a request for a deep run is refused.
+// The strip above the steps. n is the stage going on now; 4 means all are done, -1 means the run ended without a result.
+const STAGES = ["Request received", "In line", "Searching and reading", "Final check"];
+function stagesHtml(n) {
+  return STAGES.map((label, i) => {
+    const c = n < 0 ? (i ? "off" : "done") : i < n ? "done" : i === n ? "now" : "todo";
+    return `<li class="${c}"${c === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true"></span><span>${label}</span></li>`;
+  }).join("");
+}
+
+// What the page says when a request is refused.
 function requestError(status, data) {
   const e = data && data.error;
-  if (status === 400 && e === "domain") return "Type your company's website in the field above, like yourcompany.com.";
+  if (status === 400 && e === "domain") return "Type your company's website, like yourcompany.com.";
   if (status === 400) return "That email doesn't look right. Use your work email, like you@yourcompany.com.";
   if (status === 429 && e === "limit") return "That's three requests from you today. Try again tomorrow.";
-  if (status === 429) return "The queue is full right now. Try again later, or run the quick version above.";
+  if (status === 429) return "The queue is full right now. Try again later.";
   return "Can't reach the server right now. Try again in a minute.";
 }
 
-if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, requestError}; break home; }
+// The visitor's answers as one short note.
+const answersNote = list => list.map(a => ({q: String(a.q || "").trim().slice(0, 120), a: String(a.a || "").trim().slice(0, 80)}))
+  .filter(a => a.a).map(a => `${a.q} ${a.a}`).join("\n");
 
-const DATA = window.EXAMPLES || {};
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, requestError, answersNote}; break home; }
+
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
 const $ = id => document.getElementById(id);
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const wait = ms => new Promise(r => setTimeout(r, calm ? 0 : ms));
 const clean = v => v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, "");
-let token = 0, cur = null;   // token cancels an older run when a new one starts
+let token = 0, cur = null;   // token cancels what an older request was doing when a new one starts
+let asked = null;            // {email} when the visitor sent a request on this page just now
+let deepLink = null;         // {code, dom} when this page was opened through a link with a code
 
 async function api(body) {
   try {
@@ -80,14 +95,15 @@ async function api(body) {
 function reset() {
   token++;
   $("log").hidden = true; $("log").innerHTML = "";
+  $("status").hidden = true; $("status").classList.remove("bad"); $("acts").innerHTML = "";
   $("out").hidden = true; $("msg").hidden = true;
-  $("ask").hidden = false; $("done").hidden = true; $("limit").hidden = true; $("share").hidden = true;
+  $("ask").hidden = false; $("done").hidden = true; $("share").hidden = true;
   $("go").disabled = false;
 }
 
 function say(text) { $("msg").textContent = text; $("msg").hidden = false; $("go").disabled = false; }
 
-// One line of the run log. Returns a function that marks it done.
+// One line of the log. Returns the row; finish() marks it done.
 function step(html, busy = true) {
   const log = $("log"); log.hidden = false;
   const li = document.createElement("li");
@@ -98,27 +114,15 @@ function step(html, busy = true) {
 }
 const finish = li => { li.classList.remove("now"); li.querySelector(".tick").textContent = "✓"; };
 
-function sellsLine(sells, onEdit) {
-  const li = step(`<span class="say">You sell ${esc(sells)}.</span><button class="plain edit" type="button">Not quite? Edit</button>`, false);
-  li.querySelector(".edit").addEventListener("click", () => {
-    if (li.querySelector(".fix")) return;
-    const f = document.createElement("form"); f.className = "fix";
-    f.innerHTML = `<input type="text" aria-label="What you sell" maxlength="200"><button type="submit">Search again</button>`;
-    const input = f.querySelector("input"); input.value = sells;
-    li.lastElementChild.appendChild(f); input.focus();
-    f.addEventListener("submit", e => { e.preventDefault(); onEdit(input.value.trim() || sells); });
-  });
-}
-
-// Questions built from the visitor's own site. Resolves with the answers picked (any may be left blank).
+// Questions written from the visitor's own site. Resolves with the answers given (any may be left blank).
 function questions(qs) {
   return new Promise(done => {
-    const li = step(`<span class="say">${qs.length === 1 ? "One question" : qs.length === 2 ? "Two questions" : "Three questions"} so I look for the right companies</span>`, false);
+    const li = step(`<span class="say">${qs.length === 1 ? "One question" : qs.length === 2 ? "Two questions" : "Three questions"} while you wait</span>`, false);
     const box = document.createElement("div"); box.className = "qs";
     box.innerHTML = qs.map((q, i) => `<fieldset><legend>${esc(q.q)}</legend><div class="chips">${
       q.options.map(o => `<button type="button" class="chip" aria-pressed="false" data-i="${i}">${esc(o)}</button>`).join("")
-      }<button type="button" class="chip other" aria-pressed="false" data-i="${i}">Other</button></div><input class="otherin" data-i="${i}" type="text" maxlength="100" placeholder="Your answer" aria-label="Your own answer" hidden></fieldset>`).join("")
-      + `<div class="qgo"><button type="button" class="run">Search job posts</button><button type="button" class="plain skip">Skip</button></div>`;
+      }<button type="button" class="chip other" aria-pressed="false" data-i="${i}">Other</button></div><input class="otherin" data-i="${i}" type="text" maxlength="80" placeholder="Your answer" aria-label="Your own answer" hidden></fieldset>`).join("")
+      + `<div class="qgo"><button type="button" class="run">Save answers</button><button type="button" class="plain skip">Skip</button></div>`;
     li.lastElementChild.appendChild(box);
     const picked = {};
     box.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
@@ -139,120 +143,7 @@ function questions(qs) {
     };
     box.querySelector(".run").addEventListener("click", () => end(Object.keys(picked).filter(i => picked[i]).map(i => ({q: qs[i].q, a: picked[i]}))));
     box.querySelector(".skip").addEventListener("click", () => end([]));
-    box.querySelector(".chip").focus({preventScroll: true});
   });
-}
-
-function limitBox(text) {
-  $("ask").hidden = true;
-  if (text) $("limitText").textContent = text;
-  $("site2").value = cur || $("domain").value;
-  $("limit").hidden = false;
-  $("go").disabled = false;
-}
-
-function removedLine(list) {
-  if (!list.length) return "Nothing to leave out";
-  return `Left out ${list.length}: ` + list.map(esc).join("; ");
-}
-
-// ----- built-in examples: saved results, replayed -----
-async function example(dom) {
-  reset(); window.__left = []; const my = token; cur = dom; $("domain").value = dom; $("go").disabled = true;
-  api({action: "ping", domain: dom});
-  const d = DATA[dom];
-  const lines = [
-    `Read ${esc(dom)}`, null,
-    `How your buyer would say it in a job post: <q class="say">${esc(d.says)}</q>`,
-    esc(d.search), esc(d.removed),
-    "Checked each one is still open on the company's own job page",
-    "Picked the five with the clearest need"];
-  for (const html of lines) {
-    if (my !== token) return;
-    if (html === null) { sellsLine(d.sells, s => live(dom, s)); await wait(900); continue; }
-    const li = step(html); await wait(1000); finish(li);
-  }
-  if (my !== token) return;
-  show(d.title, d.leads, "Every quote is from the company's own job post. Checked open on Dec 6.");
-}
-
-// ----- live run -----
-let run = null;   // {id, dom, sells}
-
-async function live(dom, editedSells) {
-  const again = editedSells && run && run.dom === dom;
-  reset(); const my = token; cur = dom; $("domain").value = dom; $("go").disabled = true;
-
-  if (!again) {
-    const li = step(`Reading ${esc(dom)}`);
-    const {status, data} = await api({action: "start", domain: dom});
-    if (my !== token) return;
-    if (status === 429) { $("log").hidden = true; return limitBox(data.limit === "global"
-      ? "That's all the searches I can run today. Leave your email and the website, and I'll run it myself and send the results tomorrow morning."
-      : null); }
-    if (data.error === "bad_domain") { reset(); return say(`Couldn't find a website at ${dom}. Check the address, or try one of the examples.`); }
-    if (data.error === "not_a_business") { reset(); return say(`${dom} doesn't say what it sells, so I can't tell who would buy. Try your company's main website.`); }
-    if (data.error === "unreadable") { reset(); return say(`Couldn't read ${dom}. Some sites block readers like this one. Try another address, or one of the examples.`); }
-    if (status !== 200) { reset(); return say("Something broke on my side. Try again in a minute."); }
-    finish(li);
-    run = {id: data.run_id, dom, sells: data.sells, says: data.says, read: data.read, qs: data.questions || [], answers: []};
-  } else {
-    step(`Read ${esc(dom)}`, false);
-  }
-
-  sellsLine(editedSells || run.sells, s => live(dom, s));
-  if (!again) { await wait(700); if (my !== token) return; if (run.read) step(`<span class="say">${esc(run.read)}</span>`, false); }
-  if (!again && run.qs.length) {
-    await wait(400); if (my !== token) return;
-    run.answers = await questions(run.qs);
-    if (my !== token) return;
-  }
-  await wait(300); if (my !== token) return;
-
-  // The research runs on the server for 2-3 minutes; its steps arrive here as it goes.
-  const li = step("Researching the way I would by hand. Takes 2 to 3 minutes; the steps show up below.");
-  finish(li);
-  const busy = step("Working");
-  let shown = 0;
-  const pull = async () => {
-    const p = await api({action: "progress", run_id: run.id});
-    if (my !== token) return;
-    for (const line of (p.data.log || []).slice(shown)) {
-      const row = step(esc(line), false); $("log").insertBefore(row, busy); shown++;
-    }
-  };
-  const timer = setInterval(pull, 3000);
-  const {status, data} = await api({action: "agent", run_id: run.id, sells: editedSells || "", answers: run.answers});
-  clearInterval(timer);
-  if (my !== token) return;
-  await pull(); busy.remove();
-  if (status === 429) { finish(li); return limitBox("This search has used both of its tries. Leave your email and the website, and I'll run it myself and send the results tomorrow morning."); }
-  if (status !== 200) { reset(); return say("Something broke on my side. Try again in a minute."); }
-  if (again && data.says) { step(`How your buyer would say it in a job post: <q class="say">${esc(data.says)}</q>`, false); }
-
-  const summary = data.agent ? [
-    `Looked at ${data.looked_at} sources`,
-    removedLine(data.removed || []),
-  ] : [
-    `Found ${data.found} posts`,
-    removedLine(data.removed || []),
-    `Checked each one is still open on the company's own job page${data.closed ? ` (${data.closed} were closed or too old)` : ""}`,
-  ];
-  for (const html of summary) { const s = step(html); await wait(600); if (my !== token) return; finish(s); }
-
-  const leads = data.leads || [];
-  if (!leads.length) {
-    step("Nothing I could prove word for word", false);
-    $("go").disabled = false;
-    $("outTitle").textContent = "No clear match this month";
-    $("outSub").textContent = (data.note ? data.note + " " : (data.conflict ? data.conflict + " " : "")) + "I only show companies I can prove with their own words and a date. Leave your email and I'll look by hand.";
-    $("leads").innerHTML = ""; $("ask").querySelector("h2").textContent = "Want me to look by hand?";
-    $("out").hidden = false;
-    return;
-  }
-  const s = step(`Picked the ${leads.length === 5 ? "five" : leads.length} with the clearest need`); await wait(700); finish(s);
-  shareLink(data.share); window.__left = data.removed || [];
-  show(data.title || "Companies that need what you sell", leads, "Each quote is copied word for word from its source, and every job post was checked open just now. For a longer list I'd check by hand, leave your email below.");
 }
 
 function shareLink(path) {
@@ -264,7 +155,7 @@ function shareLink(path) {
   el.hidden = false;
 }
 
-// A shared result page: /r/<run id>
+// A result page from the earlier, shorter search: /r/<run id>. Links already sent keep working.
 async function sharedPage() {
   const m = location.pathname.match(/^\/r\/([0-9a-f-]{36})$/);
   if (!m) return;
@@ -287,43 +178,54 @@ function show(title, leads, sub) {
   $("out").hidden = false;
 }
 
-// ----- deep run: a link with a code starts a longer search. Its steps and its result live at /d/<run id> -----
-let deepLink = null;   // {code, dom} when this page was opened through such a link
-
-function quickButton(li, dom) {
-  if (li.querySelector(".quick")) return;
-  const b = document.createElement("button"); b.type = "button"; b.className = "plain quick"; b.textContent = "Run the quick version";
-  b.addEventListener("click", () => live(dom));
-  li.lastElementChild.append(" ", b);
-}
-
-function linkButton(li, path) {
-  if (li.querySelector(".copy")) return;
-  const b = document.createElement("button"); b.type = "button"; b.className = "plain quick copy"; b.textContent = "Copy link";
+function copyButton(path) {
+  if ($("acts").firstChild) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "plain copy"; b.textContent = "Copy the link to this page";
   b.addEventListener("click", () => navigator.clipboard.writeText(location.origin + path).then(() => { b.textContent = "Copied"; }));
-  li.lastElementChild.append(" ", b);
+  $("acts").appendChild(b);
+}
+const closeQuestions = () => document.querySelectorAll("#log .qs").forEach(x => x.remove());
+
+// While a request waits in line: read the visitor's site, say what it sells, ask the questions. No search is run here.
+async function prepare(dom, email, my) {
+  const li = step(`Reading ${esc(dom)}`);
+  const {status, data} = await api({action: "start", domain: dom});
+  if (my !== token) return;
+  if (status !== 200 || !data.sells) { li.remove(); if (!$("log").children.length) $("log").hidden = true; return; }   // the request stands without it
+  li.lastElementChild.textContent = `Read ${dom}`; finish(li);
+  step(`<span class="say">You sell ${esc(data.sells)}.</span>`, false);
+  if (data.read) step(`<span class="say">${esc(data.read)}</span>`, false);
+  const qs = data.questions || [];
+  if (!qs.length) return;
+  const note = answersNote(await questions(qs));
+  if (my !== token || !note) return;
+  const sent = await api({action: "lead", email, domain: dom, note, kind: "answers"});
+  if (my === token && sent.status === 200) step("Saved with your request", false);
 }
 
-// Show a run and keep it current. `pressed` is true when the visitor started it on this page just now.
+// Show a run and keep it current. `pressed` is true when the visitor started it on this page just now. Its page: /d/<run id>
 async function deepWatch(runId, dom, pressed) {
   reset(); const my = token; cur = dom; if (dom) $("domain").value = dom; $("go").disabled = true;
   if (location.pathname !== "/d/" + runId) history.replaceState(null, "", "/d/" + runId);
-  const top = step(`<span class="state">Starting</span>`), busy = step("Working"); busy.hidden = true;
-  let shown = 0, answered = false, misses = 0, line = "Starting";
-  const setLine = t => { top.querySelector(".state").textContent = line = t; };
+  const box = $("status");
+  let shown = 0, answered = false, misses = 0, line = "", busy = null, prepared = false;
+  const paint = s => { $("stages").innerHTML = stagesHtml(s.stage); $("state").textContent = line = s.line; box.classList.toggle("bad", s.bad); box.hidden = false; };
+  if (pressed) paint(deepState({state: "starting"}));
   for (;;) {
     const {status, data} = await api({action: "deep_progress", run_id: runId});
     if (my !== token) return;
     if (status === 404 && !answered) { reset(); return say("That page doesn't exist. Try the tool on your own company."); }
     let pause = 3000;
-    if (status !== 200 && ++misses === 3) top.querySelector(".state").textContent = deepState({state: "offline"}).line;
-    if (status === 200 && misses) { misses = 0; top.querySelector(".state").textContent = line; }
+    if (status !== 200 && ++misses === 3) { $("state").textContent = DEEP_LINES.offline; box.hidden = false; }
+    if (status === 200 && misses) { misses = 0; if (line) $("state").textContent = line; }
     if (status === 200) {   // any other answer: keep what is on the page and ask again
       const s = deepState(data), cold = !answered && !pressed;
       answered = true;
       if (!cur) { cur = data.domain; $("domain").value = data.domain; }
+      if (busy && data.state !== "running") { busy.remove(); busy = null; }
       if (data.state === "released") {
-        if (cold) { $("log").hidden = true; $("log").innerHTML = ""; } else { busy.remove(); setLine(s.line); finish(top); }
+        closeQuestions(); $("acts").innerHTML = "";
+        if (cold) { box.hidden = true; $("log").hidden = true; $("log").innerHTML = ""; } else paint(s);
         window.__left = data.skipped || [];
         show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
           `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source.`);
@@ -331,13 +233,13 @@ async function deepWatch(runId, dom, pressed) {
         document.title = "Buyers for " + data.domain + " | Sergey Kudelin";
         return;
       }
-      if (data.state === "fallback" && pressed) return live(cur);   // nothing picked this run up: the quick search runs instead
-      for (const line of (data.steps || []).slice(shown)) { $("log").insertBefore(step(esc(line), false), busy); shown++; }
-      if (s.line) setLine(s.line);
-      busy.hidden = data.state !== "running";
-      if (s.quick) quickButton(top, cur);
-      if (data.state === "queued") { linkButton(top, "/d/" + runId); $("go").disabled = false; }
-      if (s.done) { busy.remove(); top.classList.remove("now"); top.querySelector(".tick").textContent = "–"; $("go").disabled = false; return; }
+      paint(s);
+      for (const l of (data.steps || []).slice(shown)) { step(esc(l), false); shown++; }
+      if (data.state === "running") { busy = busy || step("Working"); $("log").appendChild(busy); }
+      if (s.done) { closeQuestions(); $("acts").innerHTML = ""; $("go").disabled = false; return; }
+      copyButton("/d/" + runId);
+      if (data.state === "queued") $("go").disabled = false;
+      if (pressed && asked && !prepared && data.state === "queued") { prepared = true; prepare(cur, asked.email, my); }
       pause = s.pause;
     }
     await new Promise(r => setTimeout(r, pause));
@@ -345,30 +247,24 @@ async function deepWatch(runId, dom, pressed) {
   }
 }
 
+// A link with a code needs no email.
 async function deep() {
   const {code, dom} = deepLink;
   reset(); const my = token; cur = dom; $("domain").value = dom; $("go").disabled = true;
-  step("Starting");
   const {status, data} = await api({action: "deep_start", code});
   if (my !== token) return;
-  if (status !== 200) return live(dom);
+  if (status !== 200) return say("Can't start this one right now. Try again in a minute.");
+  asked = null;
   deepWatch(data.run_id, dom, true);
 }
 
-// Anyone can ask for a deep run on the domain in the field, with an email.
-function deepForm() {
-  const box = $("deep"), msg = $("deepMsg");
-  $("deepOpen").addEventListener("click", () => { box.hidden = !box.hidden; if (!box.hidden) $("deepEmail").focus(); });
-  $("deepForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const dom = $("domain").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
-    const btn = $("deepSend"); btn.disabled = true; msg.hidden = true;
-    const {status, data} = dom ? await api({action: "deep_request", domain: dom, email: $("deepEmail").value.trim()}) : {status: 400, data: {error: "domain"}};
-    btn.disabled = false;
-    if (status !== 200) { msg.textContent = requestError(status, data); msg.hidden = false; return; }
-    box.hidden = true;
-    deepWatch(data.run_id, data.domain, true);
-  });
+async function request(dom, email) {
+  reset(); const my = token; cur = dom; $("go").disabled = true;
+  const {status, data} = await api({action: "deep_request", domain: dom, email});
+  if (my !== token) return;
+  if (status !== 200) return say(requestError(status, data));
+  asked = {email};
+  deepWatch(data.run_id, data.domain, true);
 }
 
 function deepPage() {
@@ -380,9 +276,13 @@ function go(dom) {
   if (!dom) return say("Type your company's website, like yourcompany.com.");
   if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(dom)) return say(`"${dom}" doesn't look like a website. Try something like yourcompany.com.`);
   if (deepLink && dom === deepLink.dom) return deep();
-  if (DATA[dom]) return example(dom);
-  live(dom);
+  const email = $("mail").value.trim();
+  if (!email) { say("Add your work email, like you@yourcompany.com."); $("mail").focus(); return; }
+  request(dom, email);
 }
+
+// The email field is not needed when the website in the field is the one a coded link was made for.
+const needMail = () => { $("mailField").hidden = !!(deepLink && clean($("domain").value) === deepLink.dom); };
 
 async function prefill() {
   const q = new URLSearchParams(location.search).get("r") || location.hash.slice(1);
@@ -391,37 +291,22 @@ async function prefill() {
   const {status, data} = await api({action: "deep_peek", code: q});
   if (status !== 200 || !data.domain) return;
   deepLink = {code: q.toLowerCase(), dom: data.domain};
-  if (data.run_id) return deepWatch(data.run_id, data.domain, false);
-  reset(); $("domain").value = data.domain; $("domain").focus();
+  if (data.run_id) { deepWatch(data.run_id, data.domain, false); needMail(); return; }
+  reset(); $("domain").value = data.domain; needMail(); $("go").focus();
 }
-prefill(); addEventListener("hashchange", prefill); sharedPage(); deepPage(); deepForm();
+prefill(); addEventListener("hashchange", prefill); sharedPage(); deepPage();
 
+$("domain").addEventListener("input", needMail);
 $("q").addEventListener("submit", e => { e.preventDefault(); go(clean($("domain").value)); });
-document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => example(b.dataset.ex)));
 
-async function sendLead(form, body, ok) {
-  const btn = form.querySelector("button"); btn.disabled = true;
-  const {status} = await api({action: "lead", ...body});
+$("askForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target, btn = form.querySelector("button"), email = $("email").value.trim();
+  btn.disabled = true;
+  const {status} = await api({action: "lead", email, domain: cur || "", note: $("extra").value.trim(), kind: "next20"});
   btn.disabled = false;
-  if (status === 200) return ok();
+  if (status === 200) { $("ask").hidden = true; $("doneText").textContent = `I'll send them to ${email} within a day.`; $("done").hidden = false; return; }
   const p = form.querySelector(".err") || form.appendChild(Object.assign(document.createElement("p"), {className: "err"}));
   p.textContent = status === 400 ? "That email doesn't look right." : "Couldn't save that. Email me at kudelin.dev@gmail.com instead.";
-}
-
-$("askForm").addEventListener("submit", e => {
-  e.preventDefault();
-  const email = $("email").value.trim();
-  sendLead(e.target, {email, domain: cur || "", note: $("extra").value.trim(), kind: "next20"}, () => {
-    $("ask").hidden = true;
-    $("doneText").textContent = `I'll send them to ${email} within a day.`;
-    $("done").hidden = false;
-  });
-});
-$("limitForm").addEventListener("submit", e => {
-  e.preventDefault();
-  const email = $("email2").value.trim(), site = clean($("site2").value);
-  sendLead(e.target, {email, domain: site, kind: "limit"}, () => {
-    $("limit").innerHTML = `<h2>Got it</h2><p>Results for ${esc(site)} go to ${esc(email)} tomorrow morning.</p>`;
-  });
 });
 }

@@ -881,7 +881,7 @@ def lead(body, ip_hash, geo):
     note = str(body.get("note") or "").strip()[:1000]
     if not rpc("site_add_lead", {"p_ip_hash": ip_hash, "p_email": email, "p_domain": domain, "p_note": note}):
         return 429, {"error": "too_many"}
-    kind = "хочет ещё 20" if body.get("kind") == "next20" else "упёрся в лимит, ждёт результат"
+    kind = {"next20": "хочет ещё 20", "answers": "ответы на вопросы"}.get(body.get("kind"), "упёрся в лимит, ждёт результат")
     telegram(f"📩 Почта с сайта ({kind})\n{email}\nСайт: {domain or '—'}\n{('Заметка: ' + note) if note else ''}\nГде: {geo}")
     return 200, {"ok": True}
 

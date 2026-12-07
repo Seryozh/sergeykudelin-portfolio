@@ -138,6 +138,17 @@ def test_request_maps_the_refusals(db):
     assert find.deep_request({"domain": "acme.com", "email": "ann@acme.com"}, "ip", "geo") == (503, {"error": "unavailable"})
 
 
+def test_answers_reach_telegram_named_as_answers(db, monkeypatch):
+    calls, answers = db
+    answers["site_add_lead"] = True
+    sent = []
+    monkeypatch.setattr(find, "telegram", sent.append)
+    status, data = find.lead({"email": "ann@acme.com", "domain": "acme.com", "note": "Who buys it? Founders", "kind": "answers"}, "ip", "Miami")
+    assert (status, data) == (200, {"ok": True})
+    assert "ответы на вопросы" in sent[0] and "Who buys it? Founders" in sent[0] and "acme.com" in sent[0]
+    assert "лимит" not in sent[0]
+
+
 def test_deep_leads_survives_odd_shapes():
     for bad in (None, {}, [], "x", {"companies": "five"}, {"companies": [1, None, "a"]}, {"companies": [{"evidence": [1, "x", None]}], "sources": []},
                 {"companies": [{"company": {"a": 1}, "evidence": [{"source": ["s1"], "quote": 5}]}], "considered_not_picked": [3, {"company": None}]}):

@@ -11,12 +11,12 @@ const { deepState, leadHtml, esc } = globalThis.__deep;
 test("each state has its exact line", () => {
   assert.equal(deepState({state: "starting"}).line, "Starting");
   assert.equal(deepState({state: "ahead"}).line, "Another run is ahead of this one. Yours starts when it ends.");
-  assert.equal(deepState({state: "running"}).line, "This is the deep run. It takes about 5 minutes, then a final check. You can leave and come back to this link.");
+  assert.equal(deepState({state: "running"}).line, "Searching and reading now. It takes about 5 minutes, then a final check. You can leave and come back to this link.");
   assert.equal(deepState({state: "checking"}).line, "Final check before the result is shown.");
   assert.equal(deepState({state: "checking", slow_check: true}).line, "The final check is taking longer than usual. The result will be at this link.");
   assert.equal(deepState({state: "stopped"}).line, "This run was stopped.");
   assert.equal(deepState({state: "released"}).line, "Done");
-  assert.equal(deepState({state: "queued"}).line, "Your request is in the queue. Runs are done one at a time, and not every request is run. This page shows the steps when yours starts. Keep this link to come back.");
+  assert.equal(deepState({state: "queued"}).line, "You're in line. Runs go one at a time, and not every request is run. The steps show up here when yours starts, so keep this link.");
   assert.equal(deepState({state: "not_run"}).line, "This request was not run.");
   assert.equal(deepState({state: "offline"}).line, "Can't reach the server right now. Still trying.");
 });
@@ -27,16 +27,19 @@ test("only released, stopped and fallback end the watching", () => {
   assert.equal(deepState({state: "checking", slow_check: true}).done, false);
 });
 
-test("the quick version is offered on a stop, a slow check and a fallback, and nowhere else", () => {
-  assert.equal(deepState({state: "stopped"}).quick, true);
-  assert.equal(deepState({state: "fallback"}).quick, true);
-  assert.equal(deepState({state: "queued"}).quick, true);
-  assert.equal(deepState({state: "not_run"}).quick, true);
+test("no state offers another kind of run, and each says how soon to ask again", () => {
+  for (const s of ["stopped", "fallback", "queued", "not_run", "running", "released"]) assert.equal("quick" in deepState({state: s}), false, s);
+  assert.equal("quick" in deepState({state: "checking", slow_check: true}), false);
   assert.equal(deepState({state: "queued"}).pause, 15000);
   assert.equal(deepState({state: "running"}).pause, 3000);
   assert.equal(deepState({state: "checking", slow_check: true}).pause, 10000);
-  assert.equal(deepState({state: "checking", slow_check: true}).quick, true);
-  for (const s of ["starting", "ahead", "running", "checking", "released"]) assert.equal(deepState({state: s}).quick, false, s);
+});
+
+test("answers are written as one short note, blanks left out", () => {
+  const { answersNote } = globalThis.__deep;
+  assert.equal(answersNote([{q: "Who buys it?", a: "Founders"}, {q: "Deal size?", a: ""}, {q: "Where?", a: " US only "}]), "Who buys it? Founders\nWhere? US only");
+  assert.equal(answersNote([]), "");
+  assert.equal(answersNote([{q: "Q".repeat(300), a: "A".repeat(300)}]).length <= 204, true);
 });
 
 const BAD = `<img src=x onerror=alert(1)>"'&`;
@@ -72,12 +75,36 @@ test("a source link names the site it leads to", () => {
 
 test("the request errors have plain words", () => {
   const { requestError } = globalThis.__deep;
-  assert.equal(requestError(400, {error: "domain"}), "Type your company's website in the field above, like yourcompany.com.");
+  assert.equal(requestError(400, {error: "domain"}), "Type your company's website, like yourcompany.com.");
   assert.equal(requestError(400, {error: "email"}), "That email doesn't look right. Use your work email, like you@yourcompany.com.");
   assert.equal(requestError(429, {error: "limit"}), "That's three requests from you today. Try again tomorrow.");
-  assert.equal(requestError(429, {error: "full"}), "The queue is full right now. Try again later, or run the quick version above.");
+  assert.equal(requestError(429, {error: "full"}), "The queue is full right now. Try again later.");
   assert.equal(requestError(503, {}), "Can't reach the server right now. Try again in a minute.");
   assert.equal(requestError(0, {}), "Can't reach the server right now. Try again in a minute.");
+});
+
+test("each state sits at its stage of the strip", () => {
+  const at = s => deepState(s).stage;
+  assert.deepEqual([at({state: "queued"}), at({state: "starting"}), at({state: "ahead"})], [1, 1, 1]);
+  assert.equal(at({state: "running"}), 2);
+  assert.equal(at({state: "checking"}), 3);
+  assert.equal(at({state: "checking", slow_check: true}), 3);
+  assert.equal(at({state: "released"}), 4);
+  for (const s of ["not_run", "stopped", "fallback"]) assert.equal(at({state: s}), -1, s);
+  for (const s of ["not_run", "stopped", "fallback"]) assert.equal(deepState({state: s}).bad, true, s);
+  for (const s of ["queued", "running", "checking", "released"]) assert.equal(deepState({state: s}).bad, false, s);
+});
+
+test("the strip marks what is done, what is going on and what is ahead", () => {
+  const { stagesHtml } = globalThis.__deep;
+  const classes = n => [...stagesHtml(n).matchAll(/<li class="([a-z]*)"/g)].map(m => m[1]);
+  assert.deepEqual(classes(1), ["done", "now", "todo", "todo"]);
+  assert.deepEqual(classes(2), ["done", "done", "now", "todo"]);
+  assert.deepEqual(classes(3), ["done", "done", "done", "now"]);
+  assert.deepEqual(classes(4), ["done", "done", "done", "done"]);
+  assert.deepEqual(classes(-1), ["done", "off", "off", "off"]);
+  for (const label of ["Request received", "In line", "Searching and reading", "Final check"]) assert.ok(stagesHtml(1).includes(label), label);
+  assert.ok(stagesHtml(2).includes('aria-current="step"'));
 });
 
 test("a quick-search card is drawn as before", () => {
