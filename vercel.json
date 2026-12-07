@@ -17,12 +17,16 @@
       "destination": "/man.txt"
     },
     {
+      "source": "/find",
+      "destination": "/find.html"
+    },
+    {
       "source": "/r/:id",
-      "destination": "/index.html"
+      "destination": "/find.html"
     },
     {
       "source": "/d/:id",
-      "destination": "/index.html"
+      "destination": "/find.html"
     }
   ],
   "headers": [

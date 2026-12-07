@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Your Customer | Sergey Kudelin</title>
+<meta name="description" content="Enter your company's website and get five companies that need what you sell, each with the sentence that proves it.">
+<link rel="canonical" href="https://sergeykudelin.com/find">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sergey Kudelin">
+<meta property="og:title" content="Five companies that need what you sell, this month">
+<meta property="og:description" content="Enter your company's website. The tool reads it and finds companies that say, in their own words, that they need it.">
+<meta property="og:url" content="https://sergeykudelin.com/find">
+<meta name="twitter:card" content="summary">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=sk-v2">
+<link rel="icon" href="/assets/favicon.svg?v=sk-v2" type="image/svg+xml">
+<style>
+/* VOICE quiet personal site whose only loud part is a working tool
+   IDEA a researcher's clipping file: each lead is a cut-out sentence from the prospect's own page, marked with a highlighter
+   PICTURE the tool itself: domain field, the run log thinking out loud, then five clippings
+   COLOUR white ground, ink #17212B and teal #1F5673 from Sergey's PDF resume, a pale teal highlighter
+   TYPE Avenir Next (his resume face), system sans where it is missing
+   LAYOUT one left-aligned column of about 720px; on a phone the same column, nothing beside it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1820);--ink:light-dark(#17212B,#e8eef2);--body:light-dark(#2B3641,#c9d3da);--muted:light-dark(#5C6873,#8d9aa5);--rule:light-dark(#DDE2E7,#24323d);--accent:light-dark(#1F5673,#8cc0dc);--mark:light-dark(#d3e7f1,#1d4258);--field:light-dark(#f6f8fa,#15212b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--body);font:17px/1.55 "Avenir Next","Segoe UI","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(5vw,16px)}
+.note{background:var(--field);border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted);padding:8px 0}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:28px 0 0;flex-wrap:wrap}
+header b,header .home{color:var(--ink);font-weight:600;text-decoration:none}
+header nav{display:flex;gap:18px;font-size:15px}
+h1{color:var(--ink);font-size:clamp(32px,6vw,46px);line-height:1.08;letter-spacing:-.02em;font-weight:600;margin:clamp(40px,8vw,72px) 0 14px;text-wrap:balance}
+.lede{margin:0 0 26px;max-width:36em}
+form.q{display:flex;gap:10px;flex-wrap:wrap}
+input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+form.q input{flex:1 1 260px;min-height:50px}
+button{font:inherit;font-size:16px;font-weight:600;border-radius:8px;min-height:50px;padding:0 22px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--bg)}
+button.plain{background:none;color:var(--accent);border:0;min-height:44px;padding:0 4px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.try{margin:12px 0 0;font-size:15px;color:var(--muted)}
+.try button{font-size:15px;min-height:44px}
+.msg{margin:14px 0 0;color:var(--ink)}
+.log{list-style:none;margin:36px 0 0;padding:0;border-top:1px solid var(--rule)}
+.log li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.log .tick{color:var(--accent);font-weight:700}
+.log .now .tick{animation:blink 1s steps(2) infinite}
+.log q{quotes:"\201C" "\201D"}
+.log .say{color:var(--ink)}
+.log .edit{margin-left:6px;font-size:15px;min-height:32px}
+.log .quick{margin-left:6px;font-size:15px;min-height:32px}
+.fix{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.fix input{flex:1 1 240px}
+@keyframes blink{50%{opacity:.2}}
+.qs{margin-top:12px}
+.qs fieldset{border:0;padding:0;margin:0 0 14px}
+.qs legend{color:var(--ink);font-weight:600;padding:0;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;font-weight:500;font-size:15px;background:none;color:var(--ink);border:1px solid var(--rule)}
+.chip[aria-pressed=true]{background:var(--mark);border-color:var(--accent)}
+.otherin{margin-top:8px;width:100%;max-width:360px}
+.share button{font-size:15px;min-height:32px}
+.checks{list-style:none;margin:0 0 12px;padding:0;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 16px}
+.checks li::before{content:"✓ ";color:var(--accent);font-weight:700}
+.left{margin:18px 0 0;font-size:15px;color:var(--muted)}
+.left summary{cursor:pointer;color:var(--accent);font-weight:600}
+.left ul{margin:8px 0 0;padding-left:18px}
+.qgo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-weight:600;margin:48px 0 6px}
+.sub{margin:0 0 8px;color:var(--muted);font-size:15px}
+.lead{padding:26px 0;border-bottom:1px solid var(--rule)}
+.co{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center}
+.co .mono{width:40px;height:40px;border-radius:9px;border:1px solid var(--rule);display:grid;place-items:center;color:var(--accent);font-weight:700;font-size:18px}
+.err{margin:0;color:var(--ink);font-size:15px}
+.co img{width:40px;height:40px;border-radius:9px;border:1px solid var(--rule);background:#fff;padding:4px}
+.co h3{margin:0;color:var(--ink);font-size:19px;font-weight:600;line-height:1.2}
+.where{margin:0;color:var(--muted);font-size:15px}
+.open{margin:0;color:var(--accent);font-size:14px;text-align:right}
+@media(max-width:600px){.co{grid-template-columns:40px minmax(0,1fr)}.open{grid-column:2;text-align:left}}
+.lead h3 span{font-weight:400;color:var(--muted);font-size:15px}
+.clip{margin:12px 0 12px;padding:14px 16px;background:var(--field);border-radius:6px;font-size:16px;color:var(--ink)}
+.clip mark{background:var(--mark);color:inherit;padding:1px 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.clip a{display:inline-block;margin-top:8px;font-size:14px}
+.clip .claim{display:block;margin-bottom:6px;font-size:14px;color:var(--muted)}
+.lead .head{margin:12px 0 0;color:var(--ink)}
+.lead dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;margin:0;font-size:16px}
+.lead dt{color:var(--muted)}
+.lead dd{margin:0}
+.lead dd.first{color:var(--ink)}
+.deepask{margin-top:14px!important}
+.deepask .msg{margin:12px 0 0}
+.ask{margin:44px 0 0;padding:26px;border:1px solid var(--rule);border-radius:10px}
+.ask h2{margin:0 0 6px;font-size:22px}
+.ask p{margin:0 0 16px}
+.ask form{display:grid;gap:10px}
+.ask label{font-size:15px;color:var(--muted)}
+.ask .row{display:flex;gap:10px;flex-wrap:wrap}
+.ask .row input{flex:1 1 240px;min-height:50px}
+.ask textarea{min-height:76px;resize:vertical}
+.me{margin:64px 0 0;padding:28px 0 56px;border-top:1px solid var(--rule)}
+.me p{margin:0 0 14px;max-width:36em}
+.me nav{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:600px){.lead dl{grid-template-columns:minmax(0,1fr)}.lead dd{margin-bottom:6px}.ask{padding:18px}form.q button{width:100%}}
+@media(prefers-reduced-motion:reduce){.log .now .tick{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<a class="home" href="/">Sergey Kudelin</a>
+<nav><a href="https://sergeykudelin.com/resume">Resume</a><a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a></nav>
+</header>
+
+<main>
+<h1>Five companies that need what you sell, this month</h1>
+<p class="lede">Enter your company's website. I'll read it, ask you two or three questions, then do what I do for clients: search job posts, news and forums, read each company's own pages, and show only the ones I can prove with their own words.</p>
+
+<form class="q" id="q">
+<input id="domain" type="text" inputmode="url" autocomplete="off" placeholder="yourcompany.com" aria-label="Your company's website">
+<button id="go" type="submit">Find them</button>
+</form>
+<p class="try">Or try one: <button class="plain" type="button" data-ex="synthetic.ai">synthetic.ai</button> <button class="plain" type="button" data-ex="clay.com">clay.com</button></p>
+<p class="try">Want a wider search than job posts? <button class="plain" type="button" id="deepOpen">Ask for a deep run</button></p>
+<div class="ask deepask" id="deep" hidden>
+<h2>The deep run</h2>
+<p>It searches news, forums and job posts, reads each company's own pages, and keeps only what it can quote. It takes about 5 minutes once it starts. Runs are done one at a time, and not every request is run. It uses the website in the field above. I may write to you about your result.</p>
+<form id="deepForm"><div class="row"><input id="deepEmail" type="email" required autocomplete="email" placeholder="you@yourcompany.com" aria-label="Work email"><button id="deepSend" type="submit">Ask for a deep run</button></div></form>
+<p class="msg" id="deepMsg" hidden></p>
+</div>
+<p class="msg" id="msg" hidden></p>
+
+<ol class="log" id="log" hidden aria-live="polite"></ol>
+<div class="ask" id="limit" hidden>
+<h2>That's today's two searches</h2>
+<p id="limitText">Leave your email and the website you want checked. I'll run it myself and send the results tomorrow morning.</p>
+<form id="limitForm"><div class="row"><input id="site2" type="text" inputmode="url" required placeholder="yourcompany.com" aria-label="Website to check"></div><div class="row"><input id="email2" type="email" required placeholder="you@company.com" aria-label="Work email"><button type="submit">Send tomorrow</button></div></form>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle"></h2>
+<p class="sub" id="outSub"></p>
+<p class="sub share" id="share" hidden></p>
+<div id="leads"></div>
+<div id="left" class="left"></div>
+
+<div class="ask" id="ask">
+<h2>Want the next 20?</h2>
+<p>Same search, twenty more companies, with the person to email at each one. I'll send the list myself.</p>
+<form id="askForm">
+<div class="row"><input id="email" type="email" required placeholder="you@company.com" aria-label="Work email"><button type="submit">Send me the list</button></div>
+<label for="extra">Anything I should know about who you sell to? (optional)</label>
+<textarea id="extra"></textarea>
+</form>
+</div>
+<div class="ask" id="done" hidden><h2>Got it</h2><p id="doneText"></p></div>
+</section>
+</main>
+
+<section class="me">
+<p>I'm Sergey. This is how I found customers for Fyxed, a rent-advance startup, and for FutureClinic (YC F24): read what companies write about themselves and catch the ones that already have the problem.</p>
+<nav><a href="https://sergeykudelin.com/resume">Resume (PDF)</a><a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a><a href="https://github.com/Seryozh">GitHub</a><span>kudelin.dev@gmail.com</span></nav>
+</section>
+</div>
+
+<script src="/home-data.js?v=1"></script>
+<script src="/home.js?v=9"></script>
+<script src="/chat.js?v=24a6486704" integrity="sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=" crossorigin="anonymous" defer></script>
+</body>
+</html>

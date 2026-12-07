@@ -1395,6 +1395,28 @@ def deep_start(body, ip_hash, geo):
     return 404, {"error": "no_code"}
 
 
+EMAIL_RE = re.compile(r"^[a-z0-9._%+-]{1,64}@([a-z0-9-]+\.)+[a-z]{2,}$")
+
+
+def deep_request(body, ip_hash, geo):
+    """Anyone may ask for a deep run on a domain, with an email. The request waits in the queue; its id is its page."""
+    domain = clean_domain(body.get("domain")) if isinstance(body.get("domain"), str) else ""
+    email = body.get("email").strip().lower() if isinstance(body.get("email"), str) else ""
+    if not domain or len(domain) > 60:
+        return 400, {"error": "domain"}
+    if len(email) > 120 or not EMAIL_RE.match(email):
+        return 400, {"error": "email"}
+    status, r = rpc_status("site_deep_request", {"p_domain": domain, "p_email": email, "p_ip": ip_hash})
+    r = r if status == 200 and isinstance(r, dict) else {}
+    if r.get("ok") and RUN_RE.match(str(r.get("run_id") or "")):
+        return 200, {"run_id": r["run_id"], "domain": domain}
+    if r.get("reason") in ("limit", "full"):
+        return 429, {"error": r["reason"]}
+    if r.get("reason") in ("domain", "email"):
+        return 400, {"error": r["reason"]}
+    return 503, {"error": "unavailable"}
+
+
 def deep_leads(result):
     """A released result as (leads, skipped) for the page. Every field is plain text; an address is kept only if it is http(s)."""
     result = result if isinstance(result, dict) else {}
@@ -1446,7 +1468,7 @@ def deep_progress(body, ip_hash, geo):
     return 200, out
 
 
-ACTIONS = {"deep_peek": deep_peek, "deep_start": deep_start, "deep_progress": deep_progress, "start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay, "free": free_agent}
+ACTIONS = {"deep_request": deep_request, "deep_peek": deep_peek, "deep_start": deep_start, "deep_progress": deep_progress, "start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay, "free": free_agent}
 
 
 class handler(BaseHTTPRequestHandler):

@@ -112,6 +112,32 @@ def test_progress_turns_a_released_result_into_leads(db):
     assert "result" not in out and "sources" not in out
 
 
+def test_request_checks_the_domain_and_the_email_before_the_database(db):
+    calls, answers = db
+    for body in ({}, {"domain": "acme.com"}, {"domain": "acme.com", "email": "not an email"}, {"domain": "acme.com", "email": "a@b"},
+                 {"domain": "<script>", "email": "ann@acme.com"}, {"domain": "a" * 70 + ".com", "email": "ann@acme.com"}, {"domain": 5, "email": ["x"]}):
+        assert find.deep_request(body, "ip", "geo")[0] == 400, body
+    assert calls == []
+
+
+def test_request_passes_the_cleaned_domain_the_email_and_the_address_hash(db):
+    calls, answers = db
+    answers["site_deep_request"] = {"ok": True, "run_id": RUN, "domain": "acme.com"}
+    assert find.deep_request({"domain": "https://www.Acme.com/pricing", "email": " Ann@Acme.com "}, "iphash", "geo") == (200, {"run_id": RUN, "domain": "acme.com"})
+    assert calls == [("site_deep_request", {"p_domain": "acme.com", "p_email": "ann@acme.com", "p_ip": "iphash"})]
+
+
+def test_request_maps_the_refusals(db):
+    calls, answers = db
+    for reason, want in (("limit", (429, {"error": "limit"})), ("full", (429, {"error": "full"})), ("domain", (400, {"error": "domain"})), ("email", (400, {"error": "email"}))):
+        answers["site_deep_request"] = {"ok": False, "reason": reason}
+        assert find.deep_request({"domain": "acme.com", "email": "ann@acme.com"}, "ip", "geo") == want
+    answers["_status"] = 0
+    assert find.deep_request({"domain": "acme.com", "email": "ann@acme.com"}, "ip", "geo") == (503, {"error": "unavailable"})
+    answers["_status"], answers["site_deep_request"] = 200, {"ok": True, "run_id": "not-a-run"}
+    assert find.deep_request({"domain": "acme.com", "email": "ann@acme.com"}, "ip", "geo") == (503, {"error": "unavailable"})
+
+
 def test_deep_leads_survives_odd_shapes():
     for bad in (None, {}, [], "x", {"companies": "five"}, {"companies": [1, None, "a"]}, {"companies": [{"evidence": [1, "x", None]}], "sources": []},
                 {"companies": [{"company": {"a": 1}, "evidence": [{"source": ["s1"], "quote": 5}]}], "considered_not_picked": [3, {"company": None}]}):
@@ -125,4 +151,4 @@ def test_deep_leads_survives_odd_shapes():
 
 
 def test_the_actions_are_registered():
-    assert find.ACTIONS["deep_peek"] is find.deep_peek and find.ACTIONS["deep_start"] is find.deep_start and find.ACTIONS["deep_progress"] is find.deep_progress
+    assert find.ACTIONS["deep_peek"] is find.deep_peek and find.ACTIONS["deep_start"] is find.deep_start and find.ACTIONS["deep_progress"] is find.deep_progress and find.ACTIONS["deep_request"] is find.deep_request

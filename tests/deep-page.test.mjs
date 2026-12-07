@@ -16,18 +16,25 @@ test("each state has its exact line", () => {
   assert.equal(deepState({state: "checking", slow_check: true}).line, "The final check is taking longer than usual. The result will be at this link.");
   assert.equal(deepState({state: "stopped"}).line, "This run was stopped.");
   assert.equal(deepState({state: "released"}).line, "Done");
+  assert.equal(deepState({state: "queued"}).line, "Your request is in the queue. Runs are done one at a time, and not every request is run. This page shows the steps when yours starts. Keep this link to come back.");
+  assert.equal(deepState({state: "not_run"}).line, "This request was not run.");
   assert.equal(deepState({state: "offline"}).line, "Can't reach the server right now. Still trying.");
 });
 
 test("only released, stopped and fallback end the watching", () => {
-  for (const s of ["released", "stopped", "fallback"]) assert.equal(deepState({state: s}).done, true, s);
-  for (const s of ["starting", "ahead", "running", "checking", "offline", "something new"]) assert.equal(deepState({state: s}).done, false, s);
+  for (const s of ["released", "stopped", "fallback", "not_run"]) assert.equal(deepState({state: s}).done, true, s);
+  for (const s of ["queued", "starting", "ahead", "running", "checking", "offline", "something new"]) assert.equal(deepState({state: s}).done, false, s);
   assert.equal(deepState({state: "checking", slow_check: true}).done, false);
 });
 
 test("the quick version is offered on a stop, a slow check and a fallback, and nowhere else", () => {
   assert.equal(deepState({state: "stopped"}).quick, true);
   assert.equal(deepState({state: "fallback"}).quick, true);
+  assert.equal(deepState({state: "queued"}).quick, true);
+  assert.equal(deepState({state: "not_run"}).quick, true);
+  assert.equal(deepState({state: "queued"}).pause, 15000);
+  assert.equal(deepState({state: "running"}).pause, 3000);
+  assert.equal(deepState({state: "checking", slow_check: true}).pause, 10000);
   assert.equal(deepState({state: "checking", slow_check: true}).quick, true);
   for (const s of ["starting", "ahead", "running", "checking", "released"]) assert.equal(deepState({state: s}).quick, false, s);
 });
@@ -54,6 +61,23 @@ test("a deep card shows the claim, the quote and the summary rows; empty rows ar
     ev: [{claim: "Claim one", q: "quote one", u: "https://a.example", t: "T"}, {claim: "Claim two", q: "quote two", u: "", t: ""}]});
   for (const s of ["Acme", "The headline", "Claim one", "<mark>quote one</mark>", "<mark>quote two</mark>", "Plain words", "Why now text", "How sure: medium"]) assert.ok(html.includes(s), s);
   assert.ok(!html.includes("Who to write to") && !html.includes("First line"));
+});
+
+test("a source link names the site it leads to", () => {
+  const html = leadHtml({n: "Acme", d: "acme.com", w: "acme.com", head: "h", plain: "", why: "", who: "", first: "", conf: "low",
+    ev: [{claim: "c", q: "q", u: "https://www.Blog.Example.org/post?x=1", t: ""}, {claim: "c", q: "q", u: "http://news.example.com/x", t: ""}]});
+  assert.ok(html.includes(">Source: blog.example.org</a>"), html);
+  assert.ok(html.includes(">Source: news.example.com</a>"));
+});
+
+test("the request errors have plain words", () => {
+  const { requestError } = globalThis.__deep;
+  assert.equal(requestError(400, {error: "domain"}), "Type your company's website in the field above, like yourcompany.com.");
+  assert.equal(requestError(400, {error: "email"}), "That email doesn't look right. Use your work email, like you@yourcompany.com.");
+  assert.equal(requestError(429, {error: "limit"}), "That's three requests from you today. Try again tomorrow.");
+  assert.equal(requestError(429, {error: "full"}), "The queue is full right now. Try again later, or run the quick version above.");
+  assert.equal(requestError(503, {}), "Can't reach the server right now. Try again in a minute.");
+  assert.equal(requestError(0, {}), "Can't reach the server right now. Try again in a minute.");
 });
 
 test("a quick-search card is drawn as before", () => {

@@ -10,6 +10,7 @@ function seen(l) {
 }
 const mark = l => l.logo ? `<img src="${esc(l.logo)}" alt="" width="40" height="40">` : `<span class="mono" aria-hidden="true">${initial(l.n)}</span>`;
 const webLink = u => typeof u === "string" && /^https?:\/\//i.test(u);
+const host = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
 // One result card. A deep run's card (l.ev) carries several quotes, each with the claim it backs.
 function leadHtml(l) {
@@ -17,7 +18,7 @@ function leadHtml(l) {
     return `<article class="lead"><div class="co">${mark(l)}<div><h3>${esc(l.n)}</h3><p class="where">${esc(l.w)}</p></div>${
       l.conf ? `<p class="open">How sure: ${esc(l.conf)}</p>` : ""}</div>${l.head ? `<p class="head">${esc(l.head)}</p>` : ""}${
       l.ev.map(e => `<div class="clip"><span class="claim">${esc(e.claim)}</span><mark>${esc(e.q)}</mark>${
-        webLink(e.u) ? `<br><a href="${esc(e.u)}" rel="noopener" target="_blank">Read the source</a>` : ""}</div>`).join("")
+        webLink(e.u) ? `<br><a href="${esc(e.u)}" rel="noopener" target="_blank">Source: ${esc(host(e.u) || "the page")}</a>` : ""}</div>`).join("")
       }<dl>${l.plain ? `<dt>In plain words</dt><dd>${esc(l.plain)}</dd>` : ""}${l.why ? `<dt>Why now</dt><dd>${esc(l.why)}</dd>` : ""}${
       l.who ? `<dt>Who to write to</dt><dd>${esc(l.who)}</dd>` : ""}${l.first ? `<dt>First line</dt><dd class="first">${esc(l.first)}</dd>` : ""}</dl></article>`;
   }
@@ -27,6 +28,8 @@ function leadHtml(l) {
 
 // A deep run's state as the page says it: the line to show, whether to offer the quick version, whether watching ends.
 const DEEP_LINES = {
+  queued: "Your request is in the queue. Runs are done one at a time, and not every request is run. This page shows the steps when yours starts. Keep this link to come back.",
+  not_run: "This request was not run.",
   starting: "Starting",
   ahead: "Another run is ahead of this one. Yours starts when it ends.",
   running: "This is the deep run. It takes about 5 minutes, then a final check. You can leave and come back to this link.",
@@ -41,12 +44,23 @@ function deepState(p) {
   const slow = p.state === "checking" && p.slow_check === true;
   return {
     line: DEEP_LINES[slow ? "slow" : p.state] || "",
-    quick: slow || p.state === "stopped" || p.state === "fallback",
-    done: ["released", "stopped", "fallback"].includes(p.state),
+    quick: slow || ["stopped", "fallback", "queued", "not_run"].includes(p.state),
+    done: ["released", "stopped", "fallback", "not_run"].includes(p.state),
+    pause: p.state === "queued" ? 15000 : slow ? 10000 : 3000,   // how long until the page asks again
   };
 }
 
-if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState}; break home; }
+// What the page says when a request for a deep run is refused.
+function requestError(status, data) {
+  const e = data && data.error;
+  if (status === 400 && e === "domain") return "Type your company's website in the field above, like yourcompany.com.";
+  if (status === 400) return "That email doesn't look right. Use your work email, like you@yourcompany.com.";
+  if (status === 429 && e === "limit") return "That's three requests from you today. Try again tomorrow.";
+  if (status === 429) return "The queue is full right now. Try again later, or run the quick version above.";
+  return "Can't reach the server right now. Try again in a minute.";
+}
+
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, requestError}; break home; }
 
 const DATA = window.EXAMPLES || {};
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
@@ -283,6 +297,13 @@ function quickButton(li, dom) {
   li.lastElementChild.append(" ", b);
 }
 
+function linkButton(li, path) {
+  if (li.querySelector(".copy")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "plain quick copy"; b.textContent = "Copy link";
+  b.addEventListener("click", () => navigator.clipboard.writeText(location.origin + path).then(() => { b.textContent = "Copied"; }));
+  li.lastElementChild.append(" ", b);
+}
+
 // Show a run and keep it current. `pressed` is true when the visitor started it on this page just now.
 async function deepWatch(runId, dom, pressed) {
   reset(); const my = token; cur = dom; if (dom) $("domain").value = dom; $("go").disabled = true;
@@ -315,8 +336,9 @@ async function deepWatch(runId, dom, pressed) {
       if (s.line) setLine(s.line);
       busy.hidden = data.state !== "running";
       if (s.quick) quickButton(top, cur);
+      if (data.state === "queued") { linkButton(top, "/d/" + runId); $("go").disabled = false; }
       if (s.done) { busy.remove(); top.classList.remove("now"); top.querySelector(".tick").textContent = "–"; $("go").disabled = false; return; }
-      if (data.slow_check) pause = 10000;
+      pause = s.pause;
     }
     await new Promise(r => setTimeout(r, pause));
     if (my !== token) return;
@@ -331,6 +353,22 @@ async function deep() {
   if (my !== token) return;
   if (status !== 200) return live(dom);
   deepWatch(data.run_id, dom, true);
+}
+
+// Anyone can ask for a deep run on the domain in the field, with an email.
+function deepForm() {
+  const box = $("deep"), msg = $("deepMsg");
+  $("deepOpen").addEventListener("click", () => { box.hidden = !box.hidden; if (!box.hidden) $("deepEmail").focus(); });
+  $("deepForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const dom = $("domain").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+    const btn = $("deepSend"); btn.disabled = true; msg.hidden = true;
+    const {status, data} = dom ? await api({action: "deep_request", domain: dom, email: $("deepEmail").value.trim()}) : {status: 400, data: {error: "domain"}};
+    btn.disabled = false;
+    if (status !== 200) { msg.textContent = requestError(status, data); msg.hidden = false; return; }
+    box.hidden = true;
+    deepWatch(data.run_id, data.domain, true);
+  });
 }
 
 function deepPage() {
@@ -356,7 +394,7 @@ async function prefill() {
   if (data.run_id) return deepWatch(data.run_id, data.domain, false);
   reset(); $("domain").value = data.domain; $("domain").focus();
 }
-prefill(); addEventListener("hashchange", prefill); sharedPage(); deepPage();
+prefill(); addEventListener("hashchange", prefill); sharedPage(); deepPage(); deepForm();
 
 $("q").addEventListener("submit", e => { e.preventDefault(); go(clean($("domain").value)); });
 document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => example(b.dataset.ex)));
