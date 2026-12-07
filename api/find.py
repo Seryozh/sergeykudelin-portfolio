@@ -1192,7 +1192,10 @@ def free_agent(body, ip_hash, geo):
         if not claim.get("ok"):
             return 429, {"limit": claim.get("reason") or "busy"}
         run_id = claim["run_id"]
-        brief = FREE_BRIEF.replace("DOMAIN", domain).replace("TODAY", dt.date.today().isoformat())
+        brief = FREE_BRIEF
+        if domain != "exa.ai":  # he applied only to Exa; elsewhere that sentence would be false
+            brief = brief.replace(" Sergey has in fact applied to DOMAIN for a role on its revenue systems team (lead routing, CRM, agents for sales).", "")
+        brief = brief.replace("DOMAIN", domain).replace("TODAY", dt.date.today().isoformat())
         st = {"domain": domain, "model": model, "effort": effort, "system": FREE_ROLE, "msgs": [{"role": "user", "content": brief}],
               "trace": [], "src": {}, "usd": 0.0, "search": 0.0, "secs": 0, "turn": 0, "warned": False, "done": False, "answer": None,
               "tokens": {"in": 0, "cache_write": 0, "cache_read": 0, "out": 0}}
