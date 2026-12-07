@@ -886,13 +886,200 @@ def ping(body, ip_hash, geo):
     return 200, {"ok": True}
 
 
+# ---------- experiment: "their rival already chose you" (peer proof) ----------
+
+PEER_MAP_SYSTEM = """You help a B2B company find its next five customers. You get its homepage and its own customer stories.
+Work out:
+- name, sells: what it sells, in plain words.
+- customers: every customer named in the stories or on the homepage. For each: company, domain if known, segment (what kind of
+  company it is, in 2-5 plain words, e.g. "CRM with AI agents"), use (what they use the product for), result (the strongest
+  number or outcome the story states, copied as written; empty if none), source (the story id it came from, like c1).
+- rivals: up to 4 companies that sell a direct substitute. Give their main domain.
+- lookalike_queries: up to 5 searches for companies that look like the strongest customer segments, written as a description of
+  the company page you want to find (e.g. "AI sales agent startup that researches accounts on the web before outreach").
+- launch_queries: up to 4 searches for news in the last 90 days about companies launching or expanding a product that needs
+  what this company sells (e.g. "launches AI agent that researches the web for customers").
+Write everything in English."""
+
+PEER_MAP_SCHEMA = obj({"name": S, "sells": S,
+                       "customers": {"type": "array", "items": obj({"company": S, "domain": S, "segment": S, "use": S, "result": S, "source": S})},
+                       "rivals": {"type": "array", "items": obj({"company": S, "domain": S})},
+                       "lookalike_queries": LIST, "launch_queries": LIST})
+
+PEER_TRIAGE_SYSTEM = """You shortlist prospects for a B2B seller from search results. Keep up to 12 real companies that could buy
+what the seller sells. Prefer: companies a rival's customer page names (they already pay for this kind of product), companies
+whose direct competitor is one of the seller's customers, and companies with a launch in the last 90 days that needs the product.
+Leave out: the seller's own customers, the seller's rivals, the big model labs and search engines, agencies, investors,
+media sites, and anything that is not a company. Give each pick the source ids that mention it."""
+
+PEER_TRIAGE_SCHEMA = obj({"picks": {"type": "array", "items": obj({"company": S, "domain": S, "ids": LIST})}})
+
+PEER_JUDGE_SYSTEM = """You decide which five companies a B2B seller should sell to next, and you must be able to prove it.
+For every candidate, fill six tests. Each test has pass (true or false), quote and source.
+A quote must be copied word for word from the named source's text (12 to 300 characters). No quote, no pass.
+1. need: the candidate's own product or launch needs what the seller sells (quote from their site, launch or news).
+2. pays: the candidate already pays for this kind of product: a rival's customer page names them, or their own pages name a rival.
+3. peer: a direct competitor of the candidate is one of the seller's customers. Quote the seller's customer story (a c-source),
+   and name that customer in peer_name.
+4. timing: something changed in the last 90 days (launch, funding, expansion, a complaint about their current provider). Today is TODAY.
+5. size: a number that shows scale (users, customers, searches, employees, revenue) from a source.
+6. not_customer: pass is true unless any source shows they already use the seller. Quote nothing when it passes (quote "", source "").
+Be strict. Do not guess. A big brand with no proof fails the test.
+Then write, for each candidate:
+- plain: one or two sentences a non-technical person understands: what the company does, why it needs the seller, and the proof.
+- ceo: one or two sentences for the seller's CEO: what they use now, why switching is likely now, the size of the prize.
+- who: the person or team to contact if a source names one, else "".
+- first_line: the first sentence of an outreach message, plain, no flattery.
+Write in English, except quotes."""
+
+TEST_KEYS = ["need", "pays", "peer", "timing", "size", "not_customer"]
+PEER_JUDGE_SCHEMA = obj({"candidates": {"type": "array", "items": obj({
+    "company": S, "domain": S,
+    **{k: obj({"pass": {"type": "boolean"}, "quote": S, "source": S}) for k in TEST_KEYS},
+    "peer_name": S, "plain": S, "ceo": S, "who": S, "first_line": S})}})
+
+
+def peers(body, ip_hash, geo):
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        return 503, {"error": "busy"}
+    domain = clean_domain(body.get("domain"))
+    if not domain:
+        return 400, {"error": "bad_domain"}
+    claim = rpc("site_claim_run", {"p_ip_hash": ip_hash, "p_domain": domain}) or {}
+    if not claim.get("ok"):
+        return 429, {"limit": claim.get("reason") or "busy"}
+    t0 = time.time()
+    D = Desk(claim["run_id"], {"domain": domain, "sells": ""})
+    D.me = ""  # in this run the seller's own pages are evidence too
+    today = dt.date.today().isoformat()
+
+    def put(kind, r, text=None):
+        url = r.get("url") or ""
+        if not url or any(s["url"] == url for s in D.src.values()):
+            return None
+        sid = ("c" if kind == "story" else "s") + str(len(D.src) + 1)
+        D.src[sid] = {"kind": kind, "url": url, "title": r.get("title") or "", "text": text if text is not None else (r.get("text") or ""),
+                      "date": r.get("publishedDate"), "hl": r.get("highlights") or [], "ats": None, "open": None}
+        return sid
+
+    # 0. read the seller: homepage and its own customer stories
+    home = exa_paid("contents", {"urls": ["https://" + domain], "text": {"maxCharacters": 6000}}, D.spend)
+    home_text = "\n".join(r.get("text") or "" for r in home.get("results") or [])[:6000]
+    st = exa_paid("search", {"query": f"{domain} customer stories case studies how companies use it", "type": "auto", "numResults": 12,
+                             "includeDomains": [domain], "contents": {"text": {"maxCharacters": 3000}}}, D.spend)
+    stories = [sid for r in st.get("results") or [] if (sid := put("story", r))]
+    D.log(f"Read {domain} and {len(stories)} of its own customer stories")
+    m = ask2(PEER_MAP_SYSTEM, f"Homepage ({domain}):\n{home_text}\n\n" + "\n\n".join(
+        f"<story id=\"{sid}\" url=\"{D.src[sid]['url']}\">\n{D.src[sid]['text'][:3000]}\n</story>" for sid in stories),
+        PEER_MAP_SCHEMA, "claude-sonnet-5-5", D.spend, effort="low")
+    D.plan["sells"] = m["sells"]
+    known = {norm(c["company"]) for c in m["customers"]} | {clean_domain(c["domain"]) for c in m["customers"] if c.get("domain")}
+    rivals = [r for r in m["rivals"] if clean_domain(r.get("domain"))][:4]
+    D.log(f"Found {len(m['customers'])} named customers and {len(rivals)} rivals: " + ", ".join(r["company"] for r in rivals))
+
+    # 1. four nets at once: rivals' customer pages, lookalikes of the seller's customers, fresh launches
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=90)).strftime("%Y-%m-%dT00:00:00.000Z")
+    jobs = [("rival", {"query": f"{r['company']} customer story case study", "type": "auto", "numResults": 10,
+                       "includeDomains": [clean_domain(r["domain"])], "contents": {"text": {"maxCharacters": 2500}}}) for r in rivals]
+    jobs += [("lookalike", {"query": q, "type": "auto", "numResults": 10, "category": "company",
+                            "contents": {"highlights": {"query": q, "maxCharacters": 600}}}) for q in m["lookalike_queries"][:5]]
+    jobs += [("launch", {"query": q, "type": "auto", "numResults": 8, "category": "news", "startPublishedDate": since,
+                         "contents": {"highlights": {"query": q, "maxCharacters": 600}}}) for q in m["launch_queries"][:4]]
+
+    def run(job):
+        kind, b = job
+        res = exa_paid("search", b, D.spend)
+        return kind, [sid for r in res.get("results") or [] if (sid := put(kind, r))]
+
+    with ThreadPoolExecutor(13) as pool:
+        got = list(pool.map(run, jobs))
+    for kind, label in (("rival", "pages from rivals' customer lists"), ("lookalike", "companies like its customers"),
+                        ("launch", "fresh launch stories")):
+        D.log(f"{sum(len(g) for k, g in got if k == kind)} {label}")
+
+    # 2. shortlist
+    listing = "\n".join(f"[{sid}] {s['kind']} | {s['title'][:120]} | {s['url']} | {(s['date'] or '')[:10]} | "
+                        + (" … ".join(s["hl"]) or s["text"][:500])[:700] for sid, s in D.src.items() if s["kind"] != "story")
+    t = ask2(PEER_TRIAGE_SYSTEM, f"Seller: {m['name']} ({domain}). Sells: {m['sells']}\nSeller's customers (leave out): "
+             + ", ".join(c["company"] for c in m["customers"]) + "\nRivals (leave out): " + ", ".join(r["company"] for r in rivals)
+             + f"\n\nResults:\n{listing}", PEER_TRIAGE_SCHEMA, "claude-haiku-5-5", D.spend, effort="low")
+    picks = [x for x in t["picks"] if norm(x["company"]) not in known and clean_domain(x.get("domain")) not in known
+             and clean_domain(x.get("domain")) not in {clean_domain(r["domain"]) for r in rivals}][:12]
+    D.log(f"Shortlisted {len(picks)} companies: " + ", ".join(x["company"] for x in picks))
+
+    # 3. dig: their own site, recent news, and any sign they already use the seller
+    def dig(x):
+        dom = clean_domain(x.get("domain"))
+        ids = [i for i in x.get("ids") or [] if i in D.src]
+        if dom:
+            pg = exa_paid("contents", {"urls": ["https://" + dom], "text": {"maxCharacters": 2500}}, D.spend)
+            for r in pg.get("results") or []:
+                if (sid := put("their site", r)):
+                    ids.append(sid)
+            nw = exa_paid("search", {"query": f"{x['company']} ({dom}) AI agent launch, funding, growth", "type": "auto", "numResults": 3,
+                                     "startPublishedDate": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=120)).strftime("%Y-%m-%dT00:00:00.000Z"),
+                                     "contents": {"text": {"maxCharacters": 1500}}}, D.spend)
+            ids += [sid for r in nw.get("results") or [] if (sid := put("news", r))]
+            mention = exa_paid("search", {"query": f"{x['company']} uses {m['name']}", "type": "auto", "numResults": 3,
+                                          "contents": {"text": {"maxCharacters": 1200}}}, D.spend)
+            for r in mention.get("results") or []:
+                txt = r.get("text") or ""
+                if m["name"].lower() in txt.lower() and x["company"].lower() in txt.lower() and (sid := put("mention check", r)):
+                    ids.append(sid)
+        D.log(f"Checked {x['company']}: their site, recent news, and whether they already use {m['name']}")
+        return x, ids
+
+    with ThreadPoolExecutor(12) as pool:
+        dug = list(pool.map(dig, picks))
+
+    # 4. strict judge
+    story_block = "\n\n".join(f"<source id=\"{sid}\" kind=\"seller's customer story\" url=\"{D.src[sid]['url']}\">\n{D.src[sid]['text'][:2500]}\n</source>"
+                              for sid in stories)
+    cand_block = "\n\n".join(
+        f"<candidate company=\"{x['company']}\" domain=\"{x.get('domain', '')}\">\n" + "\n".join(
+            f"<source id=\"{sid}\" kind=\"{D.src[sid]['kind']}\" date=\"{(D.src[sid]['date'] or '')[:10]}\" url=\"{D.src[sid]['url']}\">\n"
+            f"{(D.src[sid]['text'] or ' … '.join(D.src[sid]['hl']))[:2000]}\n</source>" for sid in dict.fromkeys(ids)) + "\n</candidate>"
+        for x, ids in dug)
+    j = ask2(PEER_JUDGE_SYSTEM.replace("TODAY", today),
+             f"Seller: {m['name']} ({domain}). Sells: {m['sells']}\n\nSeller's customer stories:\n{story_block}\n\nCandidates:\n{cand_block}",
+             PEER_JUDGE_SCHEMA, "claude-sonnet-5-5", D.spend, effort="medium", max_tokens=20000)
+
+    # 5. code checks every quote, then ranks
+    out = []
+    for c in j["candidates"]:
+        tests, failed = {}, []
+        for k in TEST_KEYS:
+            tv = c[k]
+            ok = tv["pass"]
+            if k != "not_customer" and ok:
+                s = D.src.get(tv["source"])
+                if not s or len(norm(tv["quote"])) < 12 or norm(tv["quote"]) not in norm(s["text"] or " ".join(s["hl"])):
+                    ok, failed = False, failed + [k]
+            tests[k] = {"pass": ok, "quote": tv["quote"] if ok else "", "url": (D.src.get(tv["source"]) or {}).get("url", "") if ok else ""}
+        qualifies = tests["need"]["pass"] and tests["not_customer"]["pass"] and (tests["pays"]["pass"] or tests["peer"]["pass"])
+        score = sum(tests[k]["pass"] for k in TEST_KEYS)
+        out.append({"company": c["company"], "domain": c["domain"], "qualifies": qualifies, "score": score, "tests": tests,
+                    "unproven": failed, "peer_name": c["peer_name"] if tests["peer"]["pass"] else "",
+                    "plain": c["plain"], "ceo": c["ceo"], "who": c["who"], "first_line": c["first_line"]})
+    out.sort(key=lambda c: (c["qualifies"], c["score"], c["tests"]["size"]["pass"]), reverse=True)
+    top = [c for c in out if c["qualifies"]][:5]
+    D.log(f"{len(top)} of {len(out)} passed every required test")
+    secs = round(time.time() - t0)
+    result = {"mode": "peers", "seller": m["name"], "sells": m["sells"], "customers": m["customers"], "rivals": rivals,
+              "top": top, "rest": [c for c in out if c not in top], "looked_at": len(D.src), "secs": secs,
+              "cost": round(D.spend["usd"], 3), "cost_search": round(D.spend["search"], 3)}
+    rpc("site_save_result", {"p_run": D.run_id, "p_result": result})
+    print(f"peers done: {domain} sources={len(D.src)} cand={len(out)} top={len(top)} cost=${D.spend['usd']:.3f} secs={secs}")
+    return 200, result
+
+
 def clean_domain(v):
     d = re.sub(r"^https?://", "", str(v or "").strip().lower())
     d = re.sub(r"^www\.", "", d).split("/")[0].split("?")[0]
     return d if DOMAIN_RE.match(d) else ""
 
 
-ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping}
+ACTIONS = {"start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers}
 
 
 class handler(BaseHTTPRequestHandler):
