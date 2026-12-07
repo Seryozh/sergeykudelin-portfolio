@@ -465,6 +465,7 @@ def ask2(system, user, schema, model, effort="low", max_tokens=8000):
 def exa_paid(path, body):
     data = exa(path, body)
     c = float(((data.get("costDollars") or {}).get("total")) or 0)
+    print("search cost:", path, body.get("category") or (body.get("includeDomains") or ["web"])[0], len(data.get("results") or []), round(c, 4), json.dumps(data.get("costDollars"))[:300])
     SPEND["usd"] += c
     SPEND["search"] += c
     return data
