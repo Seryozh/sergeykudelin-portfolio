@@ -49,6 +49,34 @@ function sellsLine(sells, onEdit) {
   });
 }
 
+// Questions built from the visitor's own site. Resolves with the answers picked (any may be left blank).
+function questions(qs) {
+  return new Promise(done => {
+    const li = step(`<span class="say">${qs.length === 1 ? "One question" : qs.length === 2 ? "Two questions" : "Three questions"} so I look for the right companies</span>`, false);
+    const box = document.createElement("div"); box.className = "qs";
+    box.innerHTML = qs.map((q, i) => `<fieldset><legend>${esc(q.q)}</legend><div class="chips">${
+      q.options.map(o => `<button type="button" class="chip" aria-pressed="false" data-i="${i}">${esc(o)}</button>`).join("")}</div></fieldset>`).join("")
+      + `<div class="qgo"><button type="button" class="run">Search job posts</button><button type="button" class="plain skip">Skip</button></div>`;
+    li.lastElementChild.appendChild(box);
+    const picked = {};
+    box.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+      const i = b.dataset.i, on = b.getAttribute("aria-pressed") !== "true";
+      box.querySelectorAll(`.chip[data-i="${i}"]`).forEach(x => x.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", String(on));
+      if (on) picked[i] = b.textContent; else delete picked[i];
+    }));
+    const end = list => {
+      box.remove();
+      li.lastElementChild.insertAdjacentHTML("beforeend", list.length
+        ? "<br>" + list.map(a => `${esc(a.q)} <b>${esc(a.a)}</b>`).join("<br>") : " (skipped)");
+      done(list);
+    };
+    box.querySelector(".run").addEventListener("click", () => end(Object.keys(picked).map(i => ({q: qs[i].q, a: picked[i]}))));
+    box.querySelector(".skip").addEventListener("click", () => end([]));
+    box.querySelector(".chip").focus({preventScroll: true});
+  });
+}
+
 function limitBox(text) {
   $("ask").hidden = true;
   if (text) $("limitText").textContent = text;
@@ -58,7 +86,7 @@ function limitBox(text) {
 }
 
 function removedLine(list) {
-  if (!list.length) return "Nothing to leave out: none of them sell what you sell or already use you";
+  if (!list.length) return "Kept them all: none sell what you sell, and none already use you";
   return `Left out ${list.length}: ` + list.map(esc).join("; ");
 }
 
@@ -69,9 +97,9 @@ async function example(dom) {
   const d = DATA[dom];
   const lines = [
     `Read ${esc(dom)}`, null,
-    `Your buyers put it like this: <q class="say">${esc(d.says)}</q>`,
+    `How your buyer would say it in a job post: <q class="say">${esc(d.says)}</q>`,
     esc(d.search), esc(d.removed),
-    "Checked that every post is still open on the company's own hiring page",
+    "Checked each one is still open on the company's own job page",
     "Picked the five with the clearest need"];
   for (const html of lines) {
     if (my !== token) return;
@@ -100,32 +128,37 @@ async function live(dom, editedSells) {
     if (data.error === "unreadable") { reset(); return say(`Couldn't read ${dom}. Some sites block readers like this one. Try another address, or one of the examples.`); }
     if (status !== 200) { reset(); return say("Something broke on my side. Try again in a minute."); }
     finish(li);
-    run = {id: data.run_id, dom, sells: data.sells, says: data.says};
+    run = {id: data.run_id, dom, sells: data.sells, says: data.says, qs: data.questions || [], answers: []};
   } else {
     step(`Read ${esc(dom)}`, false);
   }
 
   sellsLine(editedSells || run.sells, s => live(dom, s));
-  if (!again) { await wait(700); if (my !== token) return; step(`Your buyers put it like this: <q class="say">${esc(run.says)}</q>`, false); }
-  await wait(500); if (my !== token) return;
+  if (!again) { await wait(700); if (my !== token) return; step(`How your buyer would say it in a job post: <q class="say">${esc(run.says)}</q>`, false); }
+  if (!again && run.qs.length) {
+    await wait(400); if (my !== token) return;
+    run.answers = await questions(run.qs);
+    if (my !== token) return;
+  }
+  await wait(300); if (my !== token) return;
 
-  const li = step("Searching recent job posts from companies that say so");
-  const {status, data} = await api({action: "search", run_id: run.id, sells: editedSells || ""});
+  const li = step("Searching job posts from the last 100 days");
+  const {status, data} = await api({action: "search", run_id: run.id, sells: editedSells || "", answers: run.answers});
   if (my !== token) return;
   if (status === 429) { finish(li); return limitBox("This search has used both of its tries. Leave your email and the website, and I'll run it myself and send the results tomorrow morning."); }
   if (status !== 200) { reset(); return say("Something broke on my side. Try again in a minute."); }
   finish(li);
-  if (again && data.says) { step(`Your buyers put it like this: <q class="say">${esc(data.says)}</q>`, false); }
+  if (again && data.says) { step(`How your buyer would say it in a job post: <q class="say">${esc(data.says)}</q>`, false); }
 
   for (const html of [
     `Found ${data.found} posts`,
     removedLine(data.removed || []),
-    `Checked that every post is still open on the company's own hiring page${data.closed ? ` (${data.closed} were closed or old)` : ""}`,
+    `Checked each one is still open on the company's own job page${data.closed ? ` (${data.closed} were closed or too old)` : ""}`,
   ]) { const s = step(html); await wait(800); if (my !== token) return; finish(s); }
 
   const leads = data.leads || [];
   if (!leads.length) {
-    step("None of the open posts said it clearly enough", false);
+    step("None of the open posts said it plainly enough", false);
     $("go").disabled = false;
     $("outTitle").textContent = "No clear match this month";
     $("outSub").textContent = "Job posts are the signal I trust, and none of the open ones said it plainly. Leave your email and I'll search by hand.";
@@ -134,7 +167,7 @@ async function live(dom, editedSells) {
     return;
   }
   const s = step(`Picked the ${leads.length === 5 ? "five" : leads.length} with the clearest need`); await wait(700); finish(s);
-  show(data.title || "Companies that need what you sell", leads, "Every quote is from the company's own job post. Checked open just now.");
+  show(data.title || "Companies hiring for the job you do", leads, "Each quote is copied from the company's own job post, checked open just now. Software picked these in about a minute. For a list I'd stand behind, leave your email below.");
 }
 
 function initial(name) { return esc((name || "?").trim().charAt(0).toUpperCase()); }
