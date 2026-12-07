@@ -53,10 +53,10 @@ def http(url, body=None, headers=None, timeout=15):
         return 0, None
 
 
-def rpc(fn, args):
+def rpc(fn, args, timeout=8):
     url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/" + fn
     key = os.environ["SUPABASE_ANON_KEY"]
-    return http(url, args, {"apikey": key, "Authorization": "Bearer " + key}, timeout=8)[1]
+    return http(url, args, {"apikey": key, "Authorization": "Bearer " + key}, timeout=timeout)[1]
 
 
 def exa(path, body):
@@ -1177,11 +1177,22 @@ def free_agent(body, ip_hash, geo):
     if run_id:  # carry on with a run already started
         if not re.match(r"^[0-9a-f-]{36}$", run_id):
             return 400, {"error": "bad_run"}
-        st = (((rpc("site_get_result", {"p_run": run_id}) or {}).get("result") or {}).get("state"))
+        got = rpc("site_get_result", {"p_run": run_id}, timeout=40)
+        if got is None:  # the saved state is large; a slow read is not a missing run
+            return 503, {"error": "state_read_failed"}
+        st = ((got.get("result") or {}).get("state"))
         if not st:
             return 404, {"error": "no_state"}
         if st.get("done"):
             return 200, {"status": "done", "run_id": run_id}
+        if time.time() - st.get("created", 0) > 900:  # the database takes saves only for 20 minutes after a run starts,
+            claim = rpc("site_claim_run", {"p_ip_hash": ip_hash, "p_domain": st["domain"]}) or {}  # so carry on in a fresh run
+            if not claim.get("ok"):
+                return 429, {"limit": claim.get("reason") or "busy"}
+            st.setdefault("earlier_runs", []).append(run_id)
+            run_id, st["created"] = claim["run_id"], time.time()
+            if not rpc("site_save_result", {"p_run": run_id, "p_result": {"mode": "free", "state": st}}, timeout=40):
+                return 503, {"error": "save_failed", "run_id": st["earlier_runs"][-1]}
     else:
         domain = clean_domain(body.get("domain"))
         model = JUDGES.get(str(body.get("model") or "fable"))
@@ -1195,7 +1206,7 @@ def free_agent(body, ip_hash, geo):
         brief = FREE_BRIEF.replace("DOMAIN", domain).replace("TODAY", dt.date.today().isoformat())
         st = {"domain": domain, "model": model, "effort": effort, "system": FREE_ROLE, "msgs": [{"role": "user", "content": brief}],
               "trace": [], "src": {}, "usd": 0.0, "search": 0.0, "secs": 0, "turn": 0, "warned": False, "done": False, "answer": None,
-              "tokens": {"in": 0, "cache_write": 0, "cache_read": 0, "out": 0}}
+              "tokens": {"in": 0, "cache_write": 0, "cache_read": 0, "out": 0}, "created": time.time()}
     model = st["model"]
     D = Desk(run_id, {"domain": st["domain"], "sells": ""})
     D.me, D.src = "", st["src"]
@@ -1203,9 +1214,12 @@ def free_agent(body, ip_hash, geo):
     cread = {"claude-fable-5-2": 0.2 / 1e6, "claude-opus-5-5": 0.2 / 1e6, "claude-sonnet-5-5": 0.1 / 1e6}.get(model, pin * 0.1)
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=1, timeout=280)
 
-    def save():
-        st["secs"] += round(time.time() - slice_t)
-        rpc("site_save_result", {"p_run": run_id, "p_result": {"mode": "free", "state": st}})
+    clock = {"mark": time.time()}
+
+    def save():  # returns False if the database did not take it; then the slice stops, so no turn is paid for twice
+        st["secs"] += round(time.time() - clock["mark"])
+        clock["mark"] = time.time()
+        return bool(rpc("site_save_result", {"p_run": run_id, "p_result": {"mode": "free", "state": st}}, timeout=40))
 
     def put(r, text=None):
         url = r.get("url") or ""
@@ -1244,10 +1258,10 @@ def free_agent(body, ip_hash, geo):
             return "\n\n".join(out) or "Could not read those pages.", len(res)
         return "Unknown tool.", 0
 
-    slice_t = time.time()
+    stop_reason = ""
     while not st["done"] and time.time() - t0 < 150 and st["turn"] < 80:  # a new model call starts only early in the slice
         st["turn"] += 1
-        T = round(st["secs"] + time.time() - slice_t)
+        T = round(st["secs"] + time.time() - clock["mark"])
         try:
             with client.messages.stream(model=model, max_tokens=64000, system=st["system"], tools=FREE_TOOLS, messages=st["msgs"],
                                         thinking={"type": "adaptive", "display": "summarized"},
@@ -1255,7 +1269,10 @@ def free_agent(body, ip_hash, geo):
                 msg = stream.get_final_message()
         except Exception as e:
             st["turn"] -= 1
-            st["trace"].append({"t": T, "error": f"{type(e).__name__}: {str(e)[:300]}"})
+            err = f"{type(e).__name__}: {str(e)[:300]}"
+            stop_reason = "no_credit" if "credit balance" in err else "model_error"
+            if not (st["trace"] and st["trace"][-1].get("error") == err):
+                st["trace"].append({"t": T, "error": err})
             break
         u = msg.usage
         cw, cr = getattr(u, "cache_creation_input_tokens", 0) or 0, getattr(u, "cache_read_input_tokens", 0) or 0
@@ -1299,11 +1316,14 @@ def free_agent(body, ip_hash, geo):
         if st["usd"] > cap:
             st["done"] = True
             st["trace"].append({"t": T, "stop": "cost cap"})
-        save()
+        if not save():
+            stop_reason = "save_failed"
+            break
     if not st["done"]:
-        save()
-        return 200, {"status": "running", "run_id": run_id, "turns": st["turn"], "cost": round(st["usd"], 3), "secs": st["secs"],
-                     "last": st["trace"][-1] if st["trace"] else None}
+        if not save() and not stop_reason:
+            stop_reason = "save_failed"
+        return 200, {"status": stop_reason or "running", "run_id": run_id, "turns": st["turn"], "cost": round(st["usd"], 3),
+                     "secs": st["secs"], "last": st["trace"][-1] if st["trace"] else None}
     answer = st["answer"]
     for c in (answer or {}).get("companies") or []:  # code checks every quote against the page it names (or any page, noted)
         for e in c.get("evidence") or []:
