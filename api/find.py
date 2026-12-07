@@ -81,8 +81,12 @@ def norm(s):
 
 def ask(system, user, schema, effort="low", max_tokens=6000):
     """One Claude call with a JSON answer, through Vercel AI Gateway."""
-    client = anthropic.Anthropic(api_key=OIDC["token"] or os.environ.get("VERCEL_OIDC_TOKEN", ""), base_url=GATEWAY)
-    args = dict(model=MODEL, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}])
+    own_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if own_key:  # Sergey's own Anthropic key: straight to Anthropic
+        client, model = anthropic.Anthropic(api_key=own_key), "claude-haiku-5-5"
+    else:        # no key: through Vercel AI Gateway
+        client, model = anthropic.Anthropic(api_key=OIDC["token"] or os.environ.get("VERCEL_OIDC_TOKEN", ""), base_url=GATEWAY), MODEL
+    args = dict(model=model, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}])
     try:
         msg = client.messages.create(**args, output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
     except anthropic.BadRequestError as e:
