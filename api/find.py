@@ -1075,6 +1075,9 @@ def check_rank(j, src):
                 if not s or len(norm(tv["quote"])) < 12 or norm(tv["quote"]) not in norm(s["text"] or " ".join(s["hl"])):
                     ok, failed = False, failed + [k]
             tests[k] = {"pass": ok, "quote": tv["quote"] if ok else "", "url": (src.get(tv["source"]) or {}).get("url", "") if ok else ""}
+            if k in failed:  # test only: what the model tried, and whether the quote exists in any other source
+                tests[k]["tried"] = {"quote": tv["quote"][:300], "source": tv["source"],
+                                     "found_in": [sid for sid, x in src.items() if len(norm(tv["quote"])) >= 12 and norm(tv["quote"]) in norm(x["text"] or " ".join(x["hl"]))][:3]}
         qualifies = tests["need"]["pass"] and tests["not_customer"]["pass"] and (tests["pays"]["pass"] or tests["peer"]["pass"])
         score = sum(tests[k]["pass"] for k in TEST_KEYS)
         out.append({"company": c["company"], "domain": c["domain"], "qualifies": qualifies, "score": score, "tests": tests,
