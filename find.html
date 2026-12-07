@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sergeykudelin.com/find">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sergey Kudelin">
-<meta property="og:title" content="Five companies that need what you sell, this month">
+<meta property="og:title" content="Find companies that already need what you sell">
 <meta property="og:description" content="Enter your company's website. The tool reads it and finds companies that say, in their own words, that they need it.">
 <meta property="og:url" content="https://sergeykudelin.com/find">
 <meta name="twitter:card" content="summary">
@@ -64,6 +64,13 @@ form.q{display:grid;gap:18px;padding:22px;background:var(--field);border:1px sol
 .acts{margin:4px 0 -8px}
 .acts:empty{display:none}
 .acts button{font-size:15px;min-height:40px;padding:0}
+.feedbox{margin:18px 0 0}
+.feedcap{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.feed{list-style:none;margin:0;padding:12px 16px;height:216px;overflow-y:auto;overscroll-behavior:contain;background:#111a22;border:1px solid light-dark(#111a22,#2c3c49);border-radius:10px;font:13.5px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;scrollbar-width:thin;scrollbar-color:#3a4a57 transparent}
+.feed li{display:grid;grid-template-columns:4.4em minmax(0,1fr);gap:10px;padding:3px 0;overflow-wrap:anywhere;color:#93a4b1}
+.feed .verb{color:#8cc0dc}
+.feed li:nth-last-child(-n+2){color:#e8eef2}
+.feed .cur .verb{animation:blink 1s steps(2) infinite}
 input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
 input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{font:inherit;font-size:16px;font-weight:600;border-radius:8px;min-height:50px;padding:0 22px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--bg)}
@@ -125,7 +132,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 .me nav{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:16px}
 [hidden]{display:none!important}
 @media(max-width:600px){.lead dl{grid-template-columns:minmax(0,1fr)}.lead dd{margin-bottom:6px}.ask{padding:18px}form.q,.status{padding:18px}.fields{grid-template-columns:1fr}.send button{width:100%}.stages li{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.log .now .tick,.stages .now .dot{animation:none}}
+@media(prefers-reduced-motion:reduce){.log .now .tick,.stages .now .dot,.feed .cur .verb{animation:none}}
 </style>
 </head>
 <body>
@@ -136,15 +143,15 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 </header>
 
 <main>
-<h1>Five companies that need what you sell, this month</h1>
-<p class="lede">Enter your company's website. I read it, then search job posts, news and forums and each company's own pages. You get only the companies I can prove with their own words.</p>
+<h1>Find Your Customer</h1>
+<p class="lede">Enter your company's website. I read it, then search job posts, news and forums and each company's own pages. You get five companies that need what you sell, each proven with their own words.</p>
 
 <form class="q" id="q" novalidate>
 <div class="fields">
 <label class="field"><span>Your company's website</span><input id="domain" type="text" inputmode="url" autocomplete="off" placeholder="yourcompany.com"></label>
 <label class="field" id="mailField"><span>Work email</span><input id="mail" type="email" autocomplete="email" placeholder="you@yourcompany.com"></label>
 </div>
-<div class="send"><button id="go" type="submit">Find them</button><p>It takes about 5 minutes once it starts. Runs go one at a time, and not every request is run. I may write to you about your result.</p></div>
+<div class="send"><button id="go" type="submit">Find them</button><p>It takes about 5 minutes once it starts. Runs go one at a time.</p></div>
 </form>
 <p class="msg" id="msg" hidden></p>
 
@@ -152,6 +159,10 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 <ol class="stages" id="stages"></ol>
 <p class="state" id="state"></p>
 <p class="acts" id="acts"></p>
+<div class="feedbox" id="feedbox" hidden>
+<p class="feedcap" id="feedcap"></p>
+<ol class="feed" id="feed" tabindex="0" aria-label="What the run is doing"></ol>
+</div>
 </section>
 <ol class="log" id="log" hidden></ol>
 
@@ -180,7 +191,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 </section>
 </div>
 
-<script src="/home.js?v=10"></script>
+<script src="/home.js?v=11"></script>
 <script src="/chat.js?v=24a6486704" integrity="sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=" crossorigin="anonymous" defer></script>
 </body>
 </html>

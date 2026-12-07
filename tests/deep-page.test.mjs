@@ -16,7 +16,7 @@ test("each state has its exact line", () => {
   assert.equal(deepState({state: "checking", slow_check: true}).line, "The final check is taking longer than usual. The result will be at this link.");
   assert.equal(deepState({state: "stopped"}).line, "This run was stopped.");
   assert.equal(deepState({state: "released"}).line, "Done");
-  assert.equal(deepState({state: "queued"}).line, "You're in line. Runs go one at a time, and not every request is run. The steps show up here when yours starts, so keep this link.");
+  assert.equal(deepState({state: "queued"}).line, "You're in line. Runs go one at a time. The steps show up here once yours starts, so keep this link.");
   assert.equal(deepState({state: "not_run"}).line, "This request was not run.");
   assert.equal(deepState({state: "offline"}).line, "Can't reach the server right now. Still trying.");
 });
@@ -105,6 +105,21 @@ test("the strip marks what is done, what is going on and what is ahead", () => {
   assert.deepEqual(classes(-1), ["done", "off", "off", "off"]);
   for (const label of ["Request received", "In line", "Searching and reading", "Final check"]) assert.ok(stagesHtml(1).includes(label), label);
   assert.ok(stagesHtml(2).includes('aria-current="step"'));
+});
+
+test("a step is split into what was done and on what", () => {
+  const { stepParts } = globalThis.__deep;
+  assert.deepEqual(stepParts("Searching: web scraping API customers"), {verb: "search", arg: "web scraping API customers"});
+  assert.deepEqual(stepParts("Reading: https://www.example.com/customers and 2 more"), {verb: "read", arg: "example.com/customers and 2 more"});
+  assert.deepEqual(stepParts("Searching"), {verb: "search", arg: ""});
+  assert.deepEqual(stepParts("Submitting the 5 companies"), {verb: "submit", arg: "the 5 companies"});
+  assert.deepEqual(stepParts("Something else: happened"), {verb: "", arg: "Something else: happened"});
+});
+
+test("a step row shows its text as text, never as markup", () => {
+  const { stepHtml } = globalThis.__deep;
+  assert.equal(stepHtml("Searching: a <b>c"), '<span class="verb">search</span><span class="arg">a &lt;b&gt;c</span>');
+  assert.equal(stepHtml("<img src=x onerror=alert(1)>"), '<span class="verb"></span><span class="arg">&lt;img src=x onerror=alert(1)&gt;</span>');
 });
 
 test("a quick-search card is drawn as before", () => {

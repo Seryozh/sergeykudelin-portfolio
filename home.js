@@ -28,7 +28,7 @@ function leadHtml(l) {
 
 // A run's state as the page says it: the line to show, where it sits on the strip, whether watching ends.
 const DEEP_LINES = {
-  queued: "You're in line. Runs go one at a time, and not every request is run. The steps show up here when yours starts, so keep this link.",
+  queued: "You're in line. Runs go one at a time. The steps show up here once yours starts, so keep this link.",
   not_run: "This request was not run.",
   starting: "Starting",
   ahead: "Another run is ahead of this one. Yours starts when it ends.",
@@ -62,6 +62,15 @@ function stagesHtml(n) {
   }).join("");
 }
 
+// One step of a run as the console shows it: what was done, and on what.
+const VERBS = {Searching: "search", Reading: "read", Submitting: "submit"};
+function stepParts(line) {
+  const m = String(line ?? "").match(/^([A-Z][a-z]+)(?::\s*|\s+|$)([\s\S]*)$/);
+  if (!m || !VERBS[m[1]]) return {verb: "", arg: String(line ?? "")};
+  return {verb: VERBS[m[1]], arg: m[2].replace(/^https?:\/\/(www\.)?/i, "")};
+}
+const stepHtml = line => { const p = stepParts(line); return `<span class="verb">${esc(p.verb)}</span><span class="arg">${esc(p.arg)}</span>`; };
+
 // What the page says when a request is refused.
 function requestError(status, data) {
   const e = data && data.error;
@@ -76,7 +85,7 @@ function requestError(status, data) {
 const answersNote = list => list.map(a => ({q: String(a.q || "").trim().slice(0, 120), a: String(a.a || "").trim().slice(0, 80)}))
   .filter(a => a.a).map(a => `${a.q} ${a.a}`).join("\n");
 
-if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, requestError, answersNote}; break home; }
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, requestError, answersNote}; break home; }
 
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
 const $ = id => document.getElementById(id);
@@ -96,6 +105,7 @@ function reset() {
   token++;
   $("log").hidden = true; $("log").innerHTML = "";
   $("status").hidden = true; $("status").classList.remove("bad"); $("acts").innerHTML = "";
+  $("feedbox").hidden = true; $("feed").innerHTML = "";
   $("out").hidden = true; $("msg").hidden = true;
   $("ask").hidden = false; $("done").hidden = true; $("share").hidden = true;
   $("go").disabled = false;
@@ -184,6 +194,21 @@ function copyButton(path) {
   b.addEventListener("click", () => navigator.clipboard.writeText(location.origin + path).then(() => { b.textContent = "Copied"; }));
   $("acts").appendChild(b);
 }
+// The run's steps live in a window of fixed height that follows the newest one, unless the visitor has scrolled back.
+function feedAdd(line) {
+  const feed = $("feed"), follow = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
+  const li = document.createElement("li"); li.innerHTML = stepHtml(line);
+  feed.insertBefore(li, feed.querySelector(".cur"));
+  $("feedbox").hidden = false;
+  if (follow) feed.scrollTop = feed.scrollHeight;
+}
+function feedCursor(on) {
+  const feed = $("feed"), cur = feed.querySelector(".cur");
+  if (on && !cur) { feed.insertAdjacentHTML("beforeend", `<li class="cur"><span class="verb" aria-hidden="true">▍</span><span class="arg">working</span></li>`); $("feedbox").hidden = false; feed.scrollTop = feed.scrollHeight; }
+  if (!on && cur) cur.remove();
+  const n = feed.querySelectorAll("li:not(.cur)").length;
+  $("feedcap").textContent = n === 1 ? "1 step" + (on ? " so far" : "") : `${n} steps` + (on ? " so far" : "");
+}
 const closeQuestions = () => document.querySelectorAll("#log .qs").forEach(x => x.remove());
 
 // While a request waits in line: read the visitor's site, say what it sells, ask the questions. No search is run here.
@@ -208,7 +233,7 @@ async function deepWatch(runId, dom, pressed) {
   reset(); const my = token; cur = dom; if (dom) $("domain").value = dom; $("go").disabled = true;
   if (location.pathname !== "/d/" + runId) history.replaceState(null, "", "/d/" + runId);
   const box = $("status");
-  let shown = 0, answered = false, misses = 0, line = "", busy = null, prepared = false;
+  let shown = 0, answered = false, misses = 0, line = "", prepared = false;
   const paint = s => { $("stages").innerHTML = stagesHtml(s.stage); $("state").textContent = line = s.line; box.classList.toggle("bad", s.bad); box.hidden = false; };
   if (pressed) paint(deepState({state: "starting"}));
   for (;;) {
@@ -222,9 +247,8 @@ async function deepWatch(runId, dom, pressed) {
       const s = deepState(data), cold = !answered && !pressed;
       answered = true;
       if (!cur) { cur = data.domain; $("domain").value = data.domain; }
-      if (busy && data.state !== "running") { busy.remove(); busy = null; }
       if (data.state === "released") {
-        closeQuestions(); $("acts").innerHTML = "";
+        closeQuestions(); $("acts").innerHTML = ""; feedCursor(false);
         if (cold) { box.hidden = true; $("log").hidden = true; $("log").innerHTML = ""; } else paint(s);
         window.__left = data.skipped || [];
         show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
@@ -234,8 +258,8 @@ async function deepWatch(runId, dom, pressed) {
         return;
       }
       paint(s);
-      for (const l of (data.steps || []).slice(shown)) { step(esc(l), false); shown++; }
-      if (data.state === "running") { busy = busy || step("Working"); $("log").appendChild(busy); }
+      for (const l of (data.steps || []).slice(shown)) { feedAdd(l); shown++; }
+      if (shown || data.state === "running") feedCursor(data.state === "running");
       if (s.done) { closeQuestions(); $("acts").innerHTML = ""; $("go").disabled = false; return; }
       copyButton("/d/" + runId);
       if (data.state === "queued") $("go").disabled = false;
