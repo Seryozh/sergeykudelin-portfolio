@@ -1,173 +1,145 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=880">
-<meta name="description" content="I'm a growth engineer, and my skill is finding demand that already exists and catching it.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sergey Kudelin</title>
+<meta name="description" content="Enter your company's website and get five companies whose own job posts say they need what you sell.">
 <link rel="canonical" href="https://sergeykudelin.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sergey Kudelin">
-<meta property="og:title" content="Sergey Kudelin | GTM Engineer">
-<meta property="og:description" content="I'm a growth engineer, and my skill is finding demand that already exists and catching it.">
+<meta property="og:title" content="Five companies that need what you sell, this month">
+<meta property="og:description" content="Enter your company's website. Sergey's tool reads it and finds companies whose own job posts say they need it.">
 <meta property="og:url" content="https://sergeykudelin.com/">
 <meta name="twitter:card" content="summary">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=sk-v2">
 <link rel="icon" href="/assets/favicon.svg?v=sk-v2" type="image/svg+xml">
-
-<title>Sergey Kudelin | GTM Engineer</title>
 <style>
-  /* Type scale: 9.5 / 10.5 / 12 / 25pt. Vertical rhythm: 14pt line. Layout: Sergey's own version, 5 and 9 November 2026. */
-  :root {
-    --ink: #17212B;
-    --body: #2B3641;
-    --muted: #5C6873;
-    --rule: #DDE2E7;
-    --accent: #1F5673;
-    --link-line: #A9BAC6;
-    --sep: #9AA5AF;
-    --left: 76pt;
-    --gutter: 16pt;
-  }
-  @page { size: Letter; margin: 0; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 612pt; }
-  body {
-    font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
-    font-size: 9.5pt;
-    line-height: 13.4pt;
-    color: var(--body);
-    padding: 44pt 50pt 0;
-    -webkit-print-color-adjust: exact;
-    font-variant-ligatures: none;
-    font-kerning: normal;
-  }
-  a { color: inherit; text-decoration: none; border-bottom: 0.5pt solid var(--link-line); }
-
-  /* block: header */
-  header { display: grid; grid-template-columns: 1fr auto; column-gap: 18pt; align-items: start; }
-  b { font-weight: 600; color: var(--ink); }
-  h1 { font-size: 25pt; line-height: 30pt; font-weight: 600; letter-spacing: -0.2pt; color: var(--ink); }
-  .title { font-size: 12.5pt; line-height: 19pt; color: var(--accent); font-weight: 500; }
-  .contact { text-align: right; color: var(--muted); padding-top: 7pt; }
-  .contact a { color: var(--muted); }
-
-  /* block: summary */
-  .lede { margin-top: 9pt; font-size: 9.5pt; line-height: 13.4pt; color: var(--ink); }
-
-  /* block: section (left label + items) */
-  section {
-    display: grid;
-    grid-template-columns: var(--left) 1fr;
-    column-gap: var(--gutter);
-    align-items: first baseline;
-    margin-top: 12pt;
-    padding-top: 11pt;
-    border-top: 0.5pt solid var(--rule);
-  }
-  h2 { font-size: 9.5pt; line-height: 13.4pt; font-weight: 600; color: var(--ink); }
-  .when { color: var(--muted); }
-
-  /* items: entry and text */
-  .item + .item { margin-top: 14pt; }
-  h3 { font-size: 10.5pt; line-height: 13.4pt; font-weight: 600; color: var(--ink); }
-  h3 .sep { font-weight: 400; color: var(--sep); margin: 0 4.5pt; }
-  h3 .role { font-weight: 400; color: var(--body); }
-  .about { color: var(--muted); }
-
-  ul { list-style: disc outside; margin-top: 5pt; padding-left: 10pt; }
-  li + li { margin-top: 6.5pt; }
-  li::marker { color: var(--muted); font-size: 7pt; }
-
-  .note { margin-top: 5pt; color: var(--muted); }
-  .q { font-style: italic; color: var(--body); }
-  .ai p + p { margin-top: 3pt; }
-
-  .tools { color: var(--body); }
-  p, li, .lede, .about, h3, .tools { text-wrap: pretty; }
-
-  /* web wrapper: the printed page shown as a sheet */
-  html { width: auto; background: #EEF1F4; }
-  body { width: auto; padding: 0; background: transparent; }
-  .sheet { width: 612pt; min-height: 792pt; margin: 28px auto 14px; padding: 44pt 50pt 40pt; background: #fff;
-           box-shadow: 0 1px 2px rgba(23,33,43,.06), 0 10px 30px rgba(23,33,43,.08); }
-  .under { width: 612pt; margin: 0 auto 48px; display: flex; justify-content: flex-end; gap: 18px; font-size: 10pt; }
-  .under a { color: var(--muted); }
-  @media print { html { background: #fff; } .sheet { margin: 0; box-shadow: none; } .under { display: none; } }
+/* VOICE quiet personal site whose only loud part is a working tool
+   IDEA a researcher's clipping file: each lead is a cut-out sentence from the prospect's own page, marked with a highlighter
+   PICTURE the tool itself: domain field, the run log thinking out loud, then five clippings
+   COLOUR white ground, ink #17212B and teal #1F5673 from Sergey's PDF resume, a pale teal highlighter
+   TYPE Avenir Next (his resume face), system sans where it is missing
+   LAYOUT one left-aligned column of about 720px; on a phone the same column, nothing beside it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1820);--ink:light-dark(#17212B,#e8eef2);--body:light-dark(#2B3641,#c9d3da);--muted:light-dark(#5C6873,#8d9aa5);--rule:light-dark(#DDE2E7,#24323d);--accent:light-dark(#1F5673,#8cc0dc);--mark:light-dark(#d3e7f1,#1d4258);--field:light-dark(#f6f8fa,#15212b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--body);font:17px/1.55 "Avenir Next","Segoe UI","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(5vw,16px)}
+.note{background:var(--field);border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted);padding:8px 0}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:28px 0 0;flex-wrap:wrap}
+header b{color:var(--ink);font-weight:600}
+header nav{display:flex;gap:18px;font-size:15px}
+h1{color:var(--ink);font-size:clamp(32px,6vw,46px);line-height:1.08;letter-spacing:-.02em;font-weight:600;margin:clamp(40px,8vw,72px) 0 14px;text-wrap:balance}
+.lede{margin:0 0 26px;max-width:36em}
+form.q{display:flex;gap:10px;flex-wrap:wrap}
+input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+form.q input{flex:1 1 260px;min-height:50px}
+button{font:inherit;font-size:16px;font-weight:600;border-radius:8px;min-height:50px;padding:0 22px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--bg)}
+button.plain{background:none;color:var(--accent);border:0;min-height:44px;padding:0 4px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.try{margin:12px 0 0;font-size:15px;color:var(--muted)}
+.try button{font-size:15px;min-height:44px}
+.msg{margin:14px 0 0;color:var(--ink)}
+.log{list-style:none;margin:36px 0 0;padding:0;border-top:1px solid var(--rule)}
+.log li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.log .tick{color:var(--accent);font-weight:700}
+.log .now .tick{animation:blink 1s steps(2) infinite}
+.log q{quotes:"\201C" "\201D"}
+.log .say{color:var(--ink)}
+.log .edit{margin-left:6px;font-size:15px;min-height:32px}
+.fix{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.fix input{flex:1 1 240px}
+@keyframes blink{50%{opacity:.2}}
+h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-weight:600;margin:48px 0 6px}
+.sub{margin:0 0 8px;color:var(--muted);font-size:15px}
+.lead{padding:26px 0;border-bottom:1px solid var(--rule)}
+.co{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center}
+.co .mono{width:40px;height:40px;border-radius:9px;border:1px solid var(--rule);display:grid;place-items:center;color:var(--accent);font-weight:700;font-size:18px}
+.err{margin:0;color:var(--ink);font-size:15px}
+.co img{width:40px;height:40px;border-radius:9px;border:1px solid var(--rule);background:#fff;padding:4px}
+.co h3{margin:0;color:var(--ink);font-size:19px;font-weight:600;line-height:1.2}
+.where{margin:0;color:var(--muted);font-size:15px}
+.open{margin:0;color:var(--accent);font-size:14px;text-align:right}
+@media(max-width:600px){.co{grid-template-columns:40px minmax(0,1fr)}.open{grid-column:2;text-align:left}}
+.lead h3 span{font-weight:400;color:var(--muted);font-size:15px}
+.clip{margin:12px 0 12px;padding:14px 16px;background:var(--field);border-radius:6px;font-size:16px;color:var(--ink)}
+.clip mark{background:var(--mark);color:inherit;padding:1px 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.clip a{display:inline-block;margin-top:8px;font-size:14px}
+.lead dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;margin:0;font-size:16px}
+.lead dt{color:var(--muted)}
+.lead dd{margin:0}
+.ask{margin:44px 0 0;padding:26px;border:1px solid var(--rule);border-radius:10px}
+.ask h2{margin:0 0 6px;font-size:22px}
+.ask p{margin:0 0 16px}
+.ask form{display:grid;gap:10px}
+.ask label{font-size:15px;color:var(--muted)}
+.ask .row{display:flex;gap:10px;flex-wrap:wrap}
+.ask .row input{flex:1 1 240px;min-height:50px}
+.ask textarea{min-height:76px;resize:vertical}
+.me{margin:64px 0 0;padding:28px 0 56px;border-top:1px solid var(--rule)}
+.me p{margin:0 0 14px;max-width:36em}
+.me nav{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:600px){.lead dl{grid-template-columns:minmax(0,1fr)}.lead dd{margin-bottom:6px}.ask{padding:18px}form.q button{width:100%}}
+@media(prefers-reduced-motion:reduce){.log .now .tick{animation:none}}
 </style>
 </head>
 <body>
-<main class="sheet">
-
+<div class="wrap">
 <header>
-  <div>
-    <h1>Sergey Kudelin</h1>
-    <div class="title">GTM Engineer</div>
-  </div>
-  <div class="contact">
-    Miami, FL<br>
-    <a href="mailto:kudelin.dev@gmail.com">kudelin.dev@gmail.com</a> &nbsp;·&nbsp; <a href="https://www.linkedin.com/in/sergeykudelin/">linkedin.com/in/sergeykudelin</a>
-  </div>
+<b>Sergey Kudelin</b>
+<nav><a href="https://sergeykudelin.com/resume">Resume</a><a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a></nav>
 </header>
 
-<p class="lede">I'm a growth engineer, and my skill is finding demand that already exists and catching it. I&nbsp;made tutorials designed around questions people already looked up on Google and YouTube, reaching 200K subscribers and 18M+ views. In 2026 I&nbsp;transitioned into startups and did similar work at FutureClinic (YC F24), then Fyxed, building scrapers, AI pipelines and pages, all through Claude Code and Codex.</p>
+<main>
+<h1>Five companies that need what you sell, this month</h1>
+<p class="lede">Enter your company's website. I'll read it, work out who buys from you, and find companies that say they need it on their own pages.</p>
 
-<section>
-  <div>
-    <h2>Experience</h2>
-  </div>
-  <div>
-    <div class="item">
-      <h3><a href="https://fyxed.com/">Fyxed</a><span class="sep">|</span><span class="role">Growth Engineer, contract</span></h3>
-      <div class="about">Advances late rent so property managers can pay owners on time · Jun 2026 – Oct 2026</div>
-      <ul>
-        <li>Led product development and customer conversations with property managers.</li>
-        <li>Mapped every U.S. property management company into a <span style="white-space:nowrap">self-hosted</span> CRM, using my own scrapers for directories, company websites and licensing records.</li>
-        <li>Enriched records with AI that read 3,300+ firm websites and flagged firms that already promised owners their rent on time, our warmest prospects.</li>
-        <li>Connected my scrapers and contact enrichment to the CRM through its API and ran outbound from it, with our agents accessing it via MCP.</li>
-        <li>Ran campaigns with a reply rate of about 7%. Within about 40 days we had 72 meetings with property managers.</li>
-        <li>Positioned Fyxed for property managers and the owners they pay, drawing on those meetings, then rebuilt the website, demos and financing offers to match.</li>
-      </ul>
-    </div>
-    <div class="item">
-      <h3><a href="https://www.ycombinator.com/companies/futureclinic">FutureClinic (YC F24)</a><span class="sep">|</span><span class="role">GTM Engineer</span></h3>
-      <div class="about">Lets doctors launch digital clinics · Mar 2026 – May 2026</div>
-      <ul>
-        <li>Designed and built the strategy, tooling, pipelines and analytics for finding, reaching and onboarding physicians.</li>
-        <li>Built Creators, an AI tool drafting scripts, titles and thumbnails in a doctor's own voice, to win over doctors who already have audiences.</li>
-        <li>Found and verified doctors who post videos, with an AI agent in our Slack drafting each first email; 15% of the doctors I&nbsp;emailed replied.</li>
-        <li>Kept cold outreach running by handling email deliverability and warming backup inboxes before they were needed.</li>
-        <li>Priced out paid search for the five medical specialties we planned to target first, using SEMrush click prices to look for keywords we could break even on in the first month.</li>
-      </ul>
-    </div>
-    <div class="item">
-      <h3><a href="https://www.youtube.com/@SergeCode">SergeCode</a><span class="sep">|</span><span class="role">YouTube Creator, <span style="white-space:nowrap">self-employed</span></span></h3>
-      <div class="about">Roblox YouTube channel, 200K subscribers, 18M+ views · Oct 2019 – Jan 2026</div>
-    </div>
-  </div>
+<form class="q" id="q">
+<input id="domain" type="text" inputmode="url" autocomplete="off" placeholder="yourcompany.com" aria-label="Your company's website">
+<button id="go" type="submit">Find them</button>
+</form>
+<p class="try">Or try one: <button class="plain" type="button" data-ex="synthetic.ai">synthetic.ai</button> <button class="plain" type="button" data-ex="clay.com">clay.com</button></p>
+<p class="msg" id="msg" hidden></p>
+
+<ol class="log" id="log" hidden aria-live="polite"></ol>
+<div class="ask" id="limit" hidden>
+<h2>That's today's two searches</h2>
+<p id="limitText">Leave your email and the website you want checked. I'll run it myself and send the results tomorrow morning.</p>
+<form id="limitForm"><div class="row"><input id="site2" type="text" inputmode="url" required placeholder="yourcompany.com" aria-label="Website to check"></div><div class="row"><input id="email2" type="email" required placeholder="you@company.com" aria-label="Work email"><button type="submit">Send tomorrow</button></div></form>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle"></h2>
+<p class="sub" id="outSub"></p>
+<div id="leads"></div>
+
+<div class="ask" id="ask">
+<h2>Want the next 20?</h2>
+<p>Same search, twenty more companies, with the person to email at each one. I'll send the list myself.</p>
+<form id="askForm">
+<div class="row"><input id="email" type="email" required placeholder="you@company.com" aria-label="Work email"><button type="submit">Send me the list</button></div>
+<label for="extra">Anything I should know about who you sell to? (optional)</label>
+<textarea id="extra"></textarea>
+</form>
+</div>
+<div class="ask" id="done" hidden><h2>Got it</h2><p id="doneText"></p></div>
 </section>
-
-<section>
-  <div>
-    <h2>Education</h2>
-  </div>
-  <div>
-    <div class="item">
-      <h3>Florida International University<span class="sep">|</span><span class="role">Computer Science</span></h3>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div>
-    <h2>Skills</h2>
-  </div>
-  <div>
-    <div class="item tools">SEO, paid channels (Google, Meta, ChatGPT ads), referral programs, automations, scripts and APIs, data analysis in SQL, Supabase, PostHog, dashboards</div>
-  </div>
-</section>
-
 </main>
-<div class="under"><a href="/Sergey-Kudelin-Resume.pdf">PDF</a><a href="https://www.linkedin.com/in/sergeykudelin/">LinkedIn</a><a href="https://github.com/Seryozh">GitHub</a></div>
+
+<section class="me">
+<p>I'm Sergey. This is how I found customers for Fyxed, a rent-advance startup, and for FutureClinic (YC F24): read what companies write about themselves and catch the ones that already have the problem.</p>
+<nav><a href="https://sergeykudelin.com/resume">Resume (PDF)</a><a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a><a href="https://github.com/Seryozh">GitHub</a><span>kudelin.dev@gmail.com</span></nav>
+</section>
+</div>
+
+<script src="/home-data.js?v=1"></script>
+<script src="/home.js?v=1"></script>
 <script src="/chat.js?v=24a6486704" integrity="sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=" crossorigin="anonymous" defer></script>
 </body>
 </html>

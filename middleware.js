@@ -3,6 +3,8 @@
 export const config = { matcher: ["/:path*"] };
 
 const NTFY = "https://ntfy.sh/", TOPIC = "sk-soda-fbbe0263c226";
+// Codes in resume links (sergeykudelin.com/?r=k7f2) pre-fill the visitor's company. Keep in step with home.js.
+const RESUME_CODES = { k7f2: "Clay (clay.com)", s3n9: "Synthetic (synthetic.ai)" };
 const CANONICAL_ORIGIN = "https://sergeykudelin.com";
 const PRODUCTION_HOSTS = new Set([
   "sergeykudelin.com", "www.sergeykudelin.com", "sergeykudelin-portfolio.vercel.app",
@@ -83,6 +85,7 @@ function notificationText(request, url, ua) {
     `Куда: ${CANONICAL_ORIGIN}${clean(url.pathname, 350)}`,
     `Откуда: ${referrerSource(h.get("referer"))}`,
     ...(campaign ? [`Кампания: ${campaign}`] : []),
+    ...(RESUME_CODES[url.searchParams.get("r")] ? [`Ссылка из резюме: ${RESUME_CODES[url.searchParams.get("r")]}`] : []),
     `Место (примерно): ${location}`,
     `Браузер и устройство: ${browserDevice(ua)}`,
     `Время: ${time} ET`,
