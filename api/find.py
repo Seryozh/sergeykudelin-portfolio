@@ -59,7 +59,7 @@ def rpc(fn, args):
 
 
 def exa(path, body):
-    status, data = http("https://api.exa.ai/" + path, body, {"x-api-key": os.environ.get("EXA_API_KEY", "")}, timeout=40)
+    status, data = http("https://api.exa.ai/" + path, body, {"x-api-key": os.environ.get("EXA_API_KEY", "").strip()}, timeout=40)
     if status != 200:
         print("search service error:", path, status)
     elif path == "contents":
