@@ -1445,6 +1445,37 @@ def deep_leads(result):
     return leads[:5], skipped[:20]
 
 
+def _questions(raw):
+    """A run's questions for the page: at most two, each with up to four choices, every part plain text."""
+    out = []
+    for item in raw if isinstance(raw, list) else []:
+        q = _text(item.get("q"), 160) if isinstance(item, dict) else ""
+        if not q:
+            continue
+        opts = item.get("options") if isinstance(item.get("options"), list) else []
+        out.append({"q": q, "options": [o for o in (_text(x, 60) for x in opts) if o][:4]})
+    return out[:2]
+
+
+def deep_answer(body, ip_hash, geo):
+    """The visitor's answers to a run's questions: each is the question's number and their text.
+    An empty list means they skipped. 409 when the run is no longer waiting for an answer."""
+    run_id, raw = str(body.get("run_id") or ""), body.get("answers")
+    if not RUN_RE.match(run_id) or not isinstance(raw, list) or len(raw) > 2:
+        return 400, {"error": "bad_answer"}
+    answers = []
+    for a in raw:
+        if not isinstance(a, dict) or type(a.get("i")) is not int or a["i"] not in (0, 1) or not isinstance(a.get("a"), str):
+            return 400, {"error": "bad_answer"}
+        text = " ".join(a["a"].split())[:200]
+        if text:
+            answers.append({"i": a["i"], "a": text})
+    status, ok = rpc_status("site_deep_answer", {"p_run": run_id, "p_answers": answers})
+    if status != 200:
+        return 503, {"error": "unavailable"}
+    return (200, {"ok": True}) if ok is True else (409, {"error": "closed"})
+
+
 def deep_progress(body, ip_hash, geo):
     """Where a run stands: its state and steps, and its companies once the result is released."""
     run_id = str(body.get("run_id") or "")
@@ -1458,6 +1489,8 @@ def deep_progress(body, ip_hash, geo):
     steps = r.get("steps") if isinstance(r.get("steps"), list) else []
     out = {"domain": _text(r.get("domain"), 100), "state": _text(r.get("state"), 20), "steps": [t for t in (_text(x, 400) for x in steps[:200]) if t],
            "slow_check": r.get("slow_check") is True, "date": _text(r.get("date"), 40)}
+    if out["state"] == "running" and _questions(r.get("questions")):
+        out["questions"] = _questions(r.get("questions"))
     if out["state"] == "released":
         res = r.get("result") if isinstance(r.get("result"), dict) else {}
         leads, skipped = deep_leads(res)
@@ -1468,7 +1501,9 @@ def deep_progress(body, ip_hash, geo):
     return 200, out
 
 
-ACTIONS = {"deep_request": deep_request, "deep_peek": deep_peek, "deep_start": deep_start, "deep_progress": deep_progress, "start": start, "search": search, "agent": safe_deep_search, "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay, "free": free_agent}
+# The earlier quick search (start, search, agent, free) is no longer offered by any page, so it cannot be called either.
+ACTIONS = {"deep_request": deep_request, "deep_peek": deep_peek, "deep_start": deep_start, "deep_progress": deep_progress, "deep_answer": deep_answer,
+           "saved": saved, "progress": progress, "lead": lead, "ping": ping, "peers": peers, "peers_replay": peers_replay}
 
 
 class handler(BaseHTTPRequestHandler):

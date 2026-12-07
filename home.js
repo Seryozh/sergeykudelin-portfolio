@@ -33,6 +33,7 @@ const DEEP_LINES = {
   starting: "Starting",
   ahead: "Another run is ahead of this one. Yours starts when it ends.",
   running: "Searching and reading now. It takes about 5 minutes, then a final check. You can leave and come back to this link.",
+  asking: "The search has a question for you. Without an answer it goes on in about 10 minutes.",
   checking: "Final check before the result is shown.",
   slow: "The final check is taking longer than usual. The result will be at this link.",
   stopped: "This run was stopped.",
@@ -44,8 +45,9 @@ const STAGE = {queued: 1, starting: 1, ahead: 1, running: 2, checking: 3, releas
 const ENDED_BADLY = ["not_run", "stopped", "fallback"];
 function deepState(p) {
   const slow = p.state === "checking" && p.slow_check === true, bad = ENDED_BADLY.includes(p.state);
+  const asking = p.state === "running" && Array.isArray(p.questions) && p.questions.length > 0;
   return {
-    line: DEEP_LINES[slow ? "slow" : p.state] || "",
+    line: DEEP_LINES[slow ? "slow" : asking ? "asking" : p.state] || "",
     stage: bad ? -1 : STAGE[p.state] || 1,
     bad,
     done: bad || p.state === "released",
@@ -81,17 +83,27 @@ function requestError(status, data) {
   return "Can't reach the server right now. Try again in a minute.";
 }
 
-// The visitor's answers as one short note.
-const answersNote = list => list.map(a => ({q: String(a.q || "").trim().slice(0, 120), a: String(a.a || "").trim().slice(0, 80)}))
-  .filter(a => a.a).map(a => `${a.q} ${a.a}`).join("\n");
+// The run's questions as a form: the choices as buttons, and a field for the visitor's own words.
+function questionsHtml(qs) {
+  return qs.map((q, i) => {
+    const opts = q.options || [];
+    const chips = opts.length ? `<div class="chips">${
+      opts.map(o => `<button type="button" class="chip" aria-pressed="false" data-i="${i}">${esc(o)}</button>`).join("")
+      }<button type="button" class="chip other" aria-pressed="false" data-i="${i}">Other</button></div>` : "";
+    return `<fieldset><legend>${esc(q.q)}</legend>${chips}<input class="otherin" data-i="${i}" type="text" maxlength="200" placeholder="Your answer" aria-label="Your own answer"${opts.length ? " hidden" : ""}></fieldset>`;
+  }).join("") + `<div class="qgo"><button type="button" class="run">Send answers</button><button type="button" class="plain skip">Skip</button></div><p class="qerr" hidden></p>`;
+}
 
-if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, requestError, answersNote}; break home; }
+// What is sent back: the number of each answered question and the text. n is how many questions there were.
+const answersPayload = (picked, n) => Object.keys(picked).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < n).sort((a, b) => a - b)
+  .map(i => ({i, a: String(picked[i] ?? "").trim().slice(0, 200)})).filter(x => x.a);
+
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, requestError, questionsHtml, answersPayload}; break home; }
 
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
 const $ = id => document.getElementById(id);
 const clean = v => v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, "");
 let token = 0, cur = null;   // token cancels what an older request was doing when a new one starts
-let asked = null;            // {email} when the visitor sent a request on this page just now
 let deepLink = null;         // {code, dom} when this page was opened through a link with a code
 
 async function api(body) {
@@ -103,9 +115,9 @@ async function api(body) {
 
 function reset() {
   token++;
-  $("log").hidden = true; $("log").innerHTML = "";
   $("status").hidden = true; $("status").classList.remove("bad"); $("acts").innerHTML = "";
   $("feedbox").hidden = true; $("feed").innerHTML = "";
+  qClear();
   $("out").hidden = true; $("msg").hidden = true;
   $("ask").hidden = false; $("done").hidden = true; $("share").hidden = true;
   $("go").disabled = false;
@@ -113,47 +125,37 @@ function reset() {
 
 function say(text) { $("msg").textContent = text; $("msg").hidden = false; $("go").disabled = false; }
 
-// One line of the log. Returns the row; finish() marks it done.
-function step(html, busy = true) {
-  const log = $("log"); log.hidden = false;
-  const li = document.createElement("li");
-  li.className = busy ? "now" : "";
-  li.innerHTML = `<span class="tick" aria-hidden="true">${busy ? "…" : "✓"}</span><span>${html}</span>`;
-  log.appendChild(li);
-  return li;
+// The run's questions sit in the status box. Send and Skip each post once; the box then turns into a short note.
+function qClear() { const box = $("qs"); box.hidden = true; box.innerHTML = ""; delete box.dataset.open; }
+function qNote(text, list = []) {
+  const box = $("qs"); delete box.dataset.open; box.hidden = false;
+  box.innerHTML = `<p class="qnote">${esc(text)}${list.map(a => `<br>${esc(a.q)} <b>${esc(a.a)}</b>`).join("")}</p>`;
 }
-const finish = li => { li.classList.remove("now"); li.querySelector(".tick").textContent = "✓"; };
-
-// Questions written from the visitor's own site. Resolves with the answers given (any may be left blank).
-function questions(qs) {
-  return new Promise(done => {
-    const li = step(`<span class="say">${qs.length === 1 ? "One question" : qs.length === 2 ? "Two questions" : "Three questions"} while you wait</span>`, false);
-    const box = document.createElement("div"); box.className = "qs";
-    box.innerHTML = qs.map((q, i) => `<fieldset><legend>${esc(q.q)}</legend><div class="chips">${
-      q.options.map(o => `<button type="button" class="chip" aria-pressed="false" data-i="${i}">${esc(o)}</button>`).join("")
-      }<button type="button" class="chip other" aria-pressed="false" data-i="${i}">Other</button></div><input class="otherin" data-i="${i}" type="text" maxlength="80" placeholder="Your answer" aria-label="Your own answer" hidden></fieldset>`).join("")
-      + `<div class="qgo"><button type="button" class="run">Save answers</button><button type="button" class="plain skip">Skip</button></div>`;
-    li.lastElementChild.appendChild(box);
-    const picked = {};
-    box.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
-      const i = b.dataset.i, on = b.getAttribute("aria-pressed") !== "true";
-      box.querySelectorAll(`.chip[data-i="${i}"]`).forEach(x => x.setAttribute("aria-pressed", "false"));
-      b.setAttribute("aria-pressed", String(on));
-      const own = box.querySelector(`.otherin[data-i="${i}"]`);
-      own.hidden = !(on && b.classList.contains("other"));
-      if (!own.hidden) { own.focus(); picked[i] = own.value.trim(); }
-      else if (on) picked[i] = b.textContent; else delete picked[i];
-    }));
-    box.querySelectorAll(".otherin").forEach(inp => inp.addEventListener("input", () => { picked[inp.dataset.i] = inp.value.trim(); }));
-    const end = list => {
-      box.remove();
-      li.lastElementChild.insertAdjacentHTML("beforeend", list.length
-        ? "<br>" + list.map(a => `${esc(a.q)} <b>${esc(a.a)}</b>`).join("<br>") : " (skipped)");
-      done(list);
-    };
-    box.querySelector(".run").addEventListener("click", () => end(Object.keys(picked).filter(i => picked[i]).map(i => ({q: qs[i].q, a: picked[i]}))));
-    box.querySelector(".skip").addEventListener("click", () => end([]));
-  });
+function askBox(qs, runId, my) {
+  const box = $("qs"); box.innerHTML = questionsHtml(qs); box.dataset.open = "1"; box.hidden = false;
+  const picked = {};
+  box.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+    const i = b.dataset.i, on = b.getAttribute("aria-pressed") !== "true";
+    box.querySelectorAll(`.chip[data-i="${i}"]`).forEach(x => x.setAttribute("aria-pressed", "false"));
+    b.setAttribute("aria-pressed", String(on));
+    const own = box.querySelector(`.otherin[data-i="${i}"]`);
+    own.hidden = !(on && b.classList.contains("other"));
+    if (!own.hidden) { own.focus(); picked[i] = own.value; }
+    else if (on) picked[i] = b.textContent; else delete picked[i];
+  }));
+  box.querySelectorAll(".otherin").forEach(inp => inp.addEventListener("input", () => { picked[inp.dataset.i] = inp.value; }));
+  const lock = off => box.querySelectorAll("button, input").forEach(x => { x.disabled = off; });
+  const send = async list => {
+    lock(true);
+    const {status} = await api({action: "deep_answer", run_id: runId, answers: list});
+    if (my !== token || !box.dataset.open) return;
+    if (status === 200) return qNote(list.length ? "Answers sent." : "Skipped. The search goes on.", list.map(a => ({q: qs[a.i].q, a: a.a})));
+    if (status === 409) return qNote("The search already went on without answers.");
+    lock(false);
+    const err = box.querySelector(".qerr"); err.textContent = "Couldn't send that. Try again."; err.hidden = false;
+  };
+  box.querySelector(".run").addEventListener("click", () => send(answersPayload(picked, qs.length)));
+  box.querySelector(".skip").addEventListener("click", () => send([]));
 }
 
 function shareLink(path) {
@@ -209,31 +211,14 @@ function feedCursor(on) {
   const n = feed.querySelectorAll("li:not(.cur)").length;
   $("feedcap").textContent = n === 1 ? "1 step" + (on ? " so far" : "") : `${n} steps` + (on ? " so far" : "");
 }
-const closeQuestions = () => document.querySelectorAll("#log .qs").forEach(x => x.remove());
-
-// While a request waits in line: read the visitor's site, say what it sells, ask the questions. No search is run here.
-async function prepare(dom, email, my) {
-  const li = step(`Reading ${esc(dom)}`);
-  const {status, data} = await api({action: "start", domain: dom});
-  if (my !== token) return;
-  if (status !== 200 || !data.sells) { li.remove(); if (!$("log").children.length) $("log").hidden = true; return; }   // the request stands without it
-  li.lastElementChild.textContent = `Read ${dom}`; finish(li);
-  step(`<span class="say">You sell ${esc(data.sells)}.</span>`, false);
-  if (data.read) step(`<span class="say">${esc(data.read)}</span>`, false);
-  const qs = data.questions || [];
-  if (!qs.length) return;
-  const note = answersNote(await questions(qs));
-  if (my !== token || !note) return;
-  const sent = await api({action: "lead", email, domain: dom, note, kind: "answers"});
-  if (my === token && sent.status === 200) step("Saved with your request", false);
-}
+const closeQuestions = () => { if ($("qs").dataset.open) qClear(); };
 
 // Show a run and keep it current. `pressed` is true when the visitor started it on this page just now. Its page: /d/<run id>
 async function deepWatch(runId, dom, pressed) {
   reset(); const my = token; cur = dom; if (dom) $("domain").value = dom; $("go").disabled = true;
   if (location.pathname !== "/d/" + runId) history.replaceState(null, "", "/d/" + runId);
   const box = $("status");
-  let shown = 0, answered = false, misses = 0, line = "", prepared = false;
+  let shown = 0, answered = false, misses = 0, line = "", asked = false;
   const paint = s => { $("stages").innerHTML = stagesHtml(s.stage); $("state").textContent = line = s.line; box.classList.toggle("bad", s.bad); box.hidden = false; };
   if (pressed) paint(deepState({state: "starting"}));
   for (;;) {
@@ -249,7 +234,7 @@ async function deepWatch(runId, dom, pressed) {
       if (!cur) { cur = data.domain; $("domain").value = data.domain; }
       if (data.state === "released") {
         closeQuestions(); $("acts").innerHTML = ""; feedCursor(false);
-        if (cold) { box.hidden = true; $("log").hidden = true; $("log").innerHTML = ""; } else paint(s);
+        if (cold) box.hidden = true; else paint(s);
         window.__left = data.skipped || [];
         show(data.title || "Companies that need what " + data.domain + " sells", data.leads || [],
           `Found for ${data.domain} on ${data.date}. Each quote is copied word for word from its source.`);
@@ -259,11 +244,13 @@ async function deepWatch(runId, dom, pressed) {
       }
       paint(s);
       for (const l of (data.steps || []).slice(shown)) { feedAdd(l); shown++; }
-      if (shown || data.state === "running") feedCursor(data.state === "running");
+      const qs = data.state === "running" ? data.questions || [] : [];
+      if (shown || data.state === "running") feedCursor(data.state === "running" && !qs.length);   // no "working" line while it waits on a question
       if (s.done) { closeQuestions(); $("acts").innerHTML = ""; $("go").disabled = false; return; }
       copyButton("/d/" + runId);
       if (data.state === "queued") $("go").disabled = false;
-      if (pressed && asked && !prepared && data.state === "queued") { prepared = true; prepare(cur, asked.email, my); }
+      if (qs.length && !asked) { asked = true; askBox(qs, runId, my); }
+      if (!qs.length && $("qs").dataset.open) qNote("The search went on without answers.");
       pause = s.pause;
     }
     await new Promise(r => setTimeout(r, pause));
@@ -278,7 +265,6 @@ async function deep() {
   const {status, data} = await api({action: "deep_start", code});
   if (my !== token) return;
   if (status !== 200) return say("Can't start this one right now. Try again in a minute.");
-  asked = null;
   deepWatch(data.run_id, dom, true);
 }
 
@@ -287,7 +273,6 @@ async function request(dom, email) {
   const {status, data} = await api({action: "deep_request", domain: dom, email});
   if (my !== token) return;
   if (status !== 200) return say(requestError(status, data));
-  asked = {email};
   deepWatch(data.run_id, data.domain, true);
 }
 

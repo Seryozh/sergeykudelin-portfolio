@@ -77,14 +77,12 @@ button{font:inherit;font-size:16px;font-weight:600;border-radius:8px;min-height:
 button.plain{background:none;color:var(--accent);border:0;min-height:44px;padding:0 4px;font-weight:600}
 button:disabled{opacity:.5;cursor:default}
 .msg{margin:14px 0 0;color:var(--ink)}
-.log{list-style:none;margin:20px 0 0;padding:0}
-.log li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:14px 0;border-bottom:1px solid var(--rule)}
-.log .tick{color:var(--accent);font-weight:700}
-.log .now .tick{animation:blink 1s steps(2) infinite}
-.log q{quotes:"\201C" "\201D"}
-.log .say{color:var(--ink)}
 @keyframes blink{50%{opacity:.2}}
-.qs{margin-top:12px}
+.qs{margin:16px 0 6px;padding-top:16px;border-top:1px solid var(--rule)}
+.qs button:disabled,.qs input:disabled{opacity:.5}
+.qnote{margin:0;color:var(--muted)}
+.qnote b{color:var(--ink)}
+.qerr{margin:10px 0 0;color:var(--stop)}
 .qs fieldset{border:0;padding:0;margin:0 0 14px}
 .qs legend{color:var(--ink);font-weight:600;padding:0;margin-bottom:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -132,7 +130,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 .me nav{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:16px}
 [hidden]{display:none!important}
 @media(max-width:600px){.lead dl{grid-template-columns:minmax(0,1fr)}.lead dd{margin-bottom:6px}.ask{padding:18px}form.q,.status{padding:18px}.fields{grid-template-columns:1fr}.send button{width:100%}.stages li{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.log .now .tick,.stages .now .dot,.feed .cur .verb{animation:none}}
+@media(prefers-reduced-motion:reduce){.stages .now .dot,.feed .cur .verb{animation:none}}
 </style>
 </head>
 <body>
@@ -158,13 +156,13 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 <section class="status" id="status" hidden aria-live="polite">
 <ol class="stages" id="stages"></ol>
 <p class="state" id="state"></p>
+<div class="qs" id="qs" hidden></div>
 <p class="acts" id="acts"></p>
 <div class="feedbox" id="feedbox" hidden>
 <p class="feedcap" id="feedcap"></p>
 <ol class="feed" id="feed" tabindex="0" aria-label="What the run is doing"></ol>
 </div>
 </section>
-<ol class="log" id="log" hidden></ol>
 
 <section id="out" hidden>
 <h2 id="outTitle"></h2>
@@ -191,7 +189,7 @@ h2{color:var(--ink);font-size:24px;line-height:1.2;letter-spacing:-.01em;font-we
 </section>
 </div>
 
-<script src="/home.js?v=11"></script>
+<script src="/home.js?v=12"></script>
 <script src="/chat.js?v=24a6486704" integrity="sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=" crossorigin="anonymous" defer></script>
 </body>
 </html>

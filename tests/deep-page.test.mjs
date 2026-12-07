@@ -29,17 +29,39 @@ test("only released, stopped and fallback end the watching", () => {
 
 test("no state offers another kind of run, and each says how soon to ask again", () => {
   for (const s of ["stopped", "fallback", "queued", "not_run", "running", "released"]) assert.equal("quick" in deepState({state: s}), false, s);
+  assert.equal("answersNote" in globalThis.__deep, false);
   assert.equal("quick" in deepState({state: "checking", slow_check: true}), false);
   assert.equal(deepState({state: "queued"}).pause, 15000);
   assert.equal(deepState({state: "running"}).pause, 3000);
   assert.equal(deepState({state: "checking", slow_check: true}).pause, 10000);
 });
 
-test("answers are written as one short note, blanks left out", () => {
-  const { answersNote } = globalThis.__deep;
-  assert.equal(answersNote([{q: "Who buys it?", a: "Founders"}, {q: "Deal size?", a: ""}, {q: "Where?", a: " US only "}]), "Who buys it? Founders\nWhere? US only");
-  assert.equal(answersNote([]), "");
-  assert.equal(answersNote([{q: "Q".repeat(300), a: "A".repeat(300)}]).length <= 204, true);
+test("a run with a question says so, and only while it is going", () => {
+  const q = [{q: "Who buys it?", options: []}];
+  assert.equal(deepState({state: "running", questions: q}).line, "The search has a question for you. Without an answer it goes on in about 10 minutes.");
+  assert.equal(deepState({state: "running", questions: q}).stage, 2);
+  assert.equal(deepState({state: "running", questions: []}).line, deepState({state: "running"}).line);
+  assert.equal(deepState({state: "checking", questions: q}).line, "Final check before the result is shown.");
+});
+
+test("the question box shows the question and each choice as text, with a place for the visitor's own answer", () => {
+  const { questionsHtml } = globalThis.__deep;
+  const bad = `<img src=x onerror=alert(1)>`;
+  const html = questionsHtml([{q: bad, options: [bad, "Founders"]}, {q: "Which regions?", options: []}]);
+  assert.ok(!html.includes("<img"), "raw markup got through");
+  assert.equal((html.match(/&lt;img src=x onerror=alert\(1\)&gt;/g) || []).length, 2);
+  assert.equal((html.match(/<fieldset>/g) || []).length, 2);
+  assert.equal((html.match(/class="chip other"/g) || []).length, 1);          // "Other" only where there are choices
+  assert.equal((html.match(/class="otherin"/g) || []).length, 2);
+  assert.ok(/<input class="otherin" data-i="1"[^>]*maxlength="200"(?![^>]*hidden)/.test(html), "a question with no choices shows its field at once");
+  assert.ok(html.includes(">Send answers<") && html.includes(">Skip<"));
+});
+
+test("answers are sent as the question's number and the text, blanks left out", () => {
+  const { answersPayload } = globalThis.__deep;
+  assert.deepEqual(answersPayload({1: " US only ", 0: ""}, 2), [{i: 1, a: "US only"}]);
+  assert.deepEqual(answersPayload({0: "A".repeat(300), 1: "b", 5: "out of range"}, 2), [{i: 0, a: "A".repeat(200)}, {i: 1, a: "b"}]);
+  assert.deepEqual(answersPayload({}, 2), []);
 });
 
 const BAD = `<img src=x onerror=alert(1)>"'&`;

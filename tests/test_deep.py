@@ -163,3 +163,54 @@ def test_deep_leads_survives_odd_shapes():
 
 def test_the_actions_are_registered():
     assert find.ACTIONS["deep_peek"] is find.deep_peek and find.ACTIONS["deep_start"] is find.deep_start and find.ACTIONS["deep_progress"] is find.deep_progress and find.ACTIONS["deep_request"] is find.deep_request
+    assert find.ACTIONS["deep_answer"] is find.deep_answer
+
+
+def test_the_old_searches_that_cost_money_can_no_longer_be_called():
+    for name in ("start", "search", "agent", "free"):
+        assert name not in find.ACTIONS, name
+
+
+def test_progress_passes_the_questions_on_as_plain_text_while_the_run_is_going(db):
+    calls, answers = db
+    answers["site_deep_progress"] = {"domain": "acme.com", "state": "running", "steps": [], "date": "Dec 7, 2026", "questions": [
+        {"q": "Who buys it?" + "x" * 400, "options": ["Founders", 7, {"a": 1}, "o" * 200, "five", "six"]}, "junk", {"q": ""}, {"q": "Which regions?"}, {"q": "A third one?"}]}
+    status, out = find.deep_progress({"run_id": RUN}, "ip", "geo")
+    qs = out["questions"]
+    assert status == 200 and len(qs) == 2
+    assert len(qs[0]["q"]) == 160 and qs[0]["options"] == ["Founders", "7", "o" * 60, "five"]
+    assert qs[1] == {"q": "Which regions?", "options": []}
+    answers["site_deep_progress"]["state"] = "checking"
+    assert "questions" not in find.deep_progress({"run_id": RUN}, "ip", "geo")[1]
+    answers["site_deep_progress"].update(state="running", questions=None)
+    assert "questions" not in find.deep_progress({"run_id": RUN}, "ip", "geo")[1]
+
+
+def test_an_answer_of_the_wrong_shape_never_reaches_the_database(db):
+    calls, answers = db
+    for bad in ({"run_id": "nope", "answers": []}, {"run_id": RUN}, {"run_id": RUN, "answers": "Founders"}, {"run_id": RUN, "answers": [{"i": 0, "a": "x"}] * 3},
+                {"run_id": RUN, "answers": [{"i": 2, "a": "x"}]}, {"run_id": RUN, "answers": [{"i": "0", "a": "x"}]}, {"run_id": RUN, "answers": [{"i": True, "a": "x"}]},
+                {"run_id": RUN, "answers": [{"i": 0, "a": 5}]}, {"run_id": RUN, "answers": ["x"]}):
+        assert find.deep_answer(bad, "ip", "geo")[0] == 400, bad
+    assert calls == []
+
+
+def test_answers_go_to_the_database_cut_short_and_blanks_left_out(db):
+    calls, answers = db
+    answers["site_deep_answer"] = True
+    body = {"run_id": RUN, "answers": [{"i": 1, "a": "  US  and\nUK " + "x" * 400, "q": "ignored"}, {"i": 0, "a": "   "}]}
+    assert find.deep_answer(body, "ip", "geo") == (200, {"ok": True})
+    fn, args = calls[0]
+    assert fn == "site_deep_answer" and args["p_run"] == RUN
+    assert len(args["p_answers"]) == 1 and args["p_answers"][0]["i"] == 1 and set(args["p_answers"][0]) == {"i", "a"}
+    assert args["p_answers"][0]["a"].startswith("US and UK x") and len(args["p_answers"][0]["a"]) == 200
+    assert find.deep_answer({"run_id": RUN, "answers": []}, "ip", "geo") == (200, {"ok": True})   # skipping is an answer too
+    assert calls[1][1]["p_answers"] == []
+
+
+def test_an_answer_that_came_too_late_and_a_failed_database_are_told_apart(db):
+    calls, answers = db
+    answers["site_deep_answer"] = False
+    assert find.deep_answer({"run_id": RUN, "answers": [{"i": 0, "a": "x"}]}, "ip", "geo") == (409, {"error": "closed"})
+    answers["_status"] = 500
+    assert find.deep_answer({"run_id": RUN, "answers": [{"i": 0, "a": "x"}]}, "ip", "geo") == (503, {"error": "unavailable"})
