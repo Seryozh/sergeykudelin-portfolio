@@ -80,14 +80,31 @@ function stepParts(line) {
 const stepHtml = line => { const p = stepParts(line); return `<span class="verb">${esc(p.verb)}</span><span class="arg">${esc(p.arg)}</span>`; };
 
 // The two counters beside the steps. A reading step names one page and says how many more came with it.
-function countsText(steps) {
-  let searches = 0, read = 0;
+function workDone(steps) {
+  let searches = 0, read = 0, submitted = false;
   for (const line of steps) {
     const p = stepParts(line);
     if (p.verb === "Search") searches++;
     if (p.verb === "Read") read += 1 + Number((p.arg.match(/ and (\d+) more$/) || [0, 0])[1]);
+    if (p.verb === "Submit") submitted = true;
   }
+  return {searches, read, submitted};
+}
+function countsText(steps) {
+  const {searches, read} = workDone(steps);
   return [searches && `${searches} ${searches === 1 ? "search" : "searches"}`, read && `${read} ${read === 1 ? "page" : "pages"} read`].filter(Boolean);
+}
+
+// How full the bar is, 0 to 100. The stage sets where it stands and each search or page read moves it a little further;
+// it slows down as the work piles up, since nobody knows how many steps a run takes. Only a result that is out fills it.
+function barPercent(stage, steps) {
+  if (stage < 0) return 0;
+  if (stage >= 4) return 100;
+  if (stage === 3) return 94;
+  if (stage < 2) return stage === 1 ? 8 : 4;
+  const w = workDone(steps);
+  if (w.submitted) return 90;
+  return Math.round((12 + 76 * (1 - Math.exp(-(w.searches + w.read) / 14))) * 10) / 10;
 }
 
 const resultTitle = (n, domain) => `${n === 0 ? "No companies" : n === 1 ? "1 company" : n + " companies"} for ${domain}`;
@@ -97,7 +114,7 @@ function requestError(status, data) {
   const e = data && data.error;
   if (status === 400 && e === "domain") return "Type your company's website, like yourcompany.com.";
   if (status === 400) return "That email doesn't look right. Use your work email, like you@yourcompany.com.";
-  if (status === 429 && e === "limit") return "That's three requests from you today. Try again tomorrow.";
+  if (status === 429 && e === "limit") return "That's two requests from you today. Try again tomorrow.";
   if (status === 429) return "The queue is full right now. Try again later.";
   return "Can't reach the server right now. Try again in a minute.";
 }
@@ -117,7 +134,7 @@ function questionsHtml(qs) {
 const answersPayload = (picked, n) => Object.keys(picked).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < n).sort((a, b) => a - b)
   .map(i => ({i, a: String(picked[i] ?? "").trim().slice(0, 200)})).filter(x => x.a);
 
-if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, countsText, resultTitle, logoOk, requestError, questionsHtml, answersPayload}; break home; }
+if (typeof document === "undefined") { globalThis.__deep = {esc, leadHtml, deepState, stagesHtml, stepParts, stepHtml, countsText, barPercent, resultTitle, logoOk, requestError, questionsHtml, answersPayload}; break home; }
 
 const CODES = {k7f2: "clay.com", s3n9: "synthetic.ai"};
 const $ = id => document.getElementById(id);
@@ -150,6 +167,7 @@ function reset() {
   view("start", HOME_TITLE); titleLogo("");
   $("status").hidden = true; $("status").classList.remove("bad"); $("acts").innerHTML = "";
   $("run").hidden = true; $("feed").innerHTML = ""; $("counts").innerHTML = "";
+  $("bar").hidden = false; barSet(0);
   qClear();
   $("out").hidden = true; $("msg").hidden = true;
   $("ask").hidden = false; $("done").hidden = true; $("share").innerHTML = "";
@@ -222,6 +240,22 @@ function show(domain, leads, date) {
   document.title = title + " | Sergey Kudelin";
 }
 
+// The bar under the stages. It only moves forward.
+function barSet(pct) {
+  $("barFill").style.width = pct + "%";
+  $("bar").setAttribute("aria-valuenow", String(Math.round(pct)));
+}
+// The counters. A number that changed gets a short pop.
+function countsShow(texts) {
+  const box = $("counts");
+  while (box.children.length > texts.length) box.lastChild.remove();
+  texts.forEach((t, i) => {
+    const p = box.children[i] || box.appendChild(document.createElement("p"));
+    if (p.textContent === t) return;
+    p.textContent = t; p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop");
+  });
+}
+
 // The run's steps, newest on top, in a window of fixed height.
 function feedAdd(line) {
   const li = document.createElement("li"); li.innerHTML = stepHtml(line);
@@ -236,8 +270,12 @@ async function deepWatch(runId, dom, pressed) {
   view("run", dom || "");
   if (location.pathname !== "/d/" + runId) history.replaceState(null, "", "/d/" + runId);
   const box = $("status"), steps = [];
-  let answered = false, misses = 0, line = "", asked = false, wantLogo = true;
-  const paint = s => { $("stages").innerHTML = stagesHtml(s.stage); $("state").textContent = line = s.line; box.classList.toggle("bad", s.bad); box.hidden = false; };
+  let answered = false, misses = 0, line = "", asked = false, wantLogo = true, full = 0, live = false;
+  const paint = s => {
+    $("stages").innerHTML = stagesHtml(s.stage); $("state").textContent = line = s.line; box.classList.toggle("bad", s.bad); box.hidden = false;
+    $("bar").hidden = s.bad;
+    full = Math.max(full, barPercent(s.stage, steps)); barSet(full);
+  };
   if (pressed) paint(deepState({state: "starting"}));
   for (;;) {
     const {status, data} = await api(wantLogo ? {action: "deep_progress", run_id: runId, logo: true} : {action: "deep_progress", run_id: runId});
@@ -253,14 +291,19 @@ async function deepWatch(runId, dom, pressed) {
       if (!cur) { cur = data.domain; $("domain").value = data.domain; $("titleText").textContent = data.domain; }
       if (data.state === "released") {
         closeQuestions();
+        if (live) {   // the visitor watched it run: let the bar reach the end before the result takes its place
+          paint(s); $("acts").innerHTML = "";
+          await new Promise(r => setTimeout(r, 1100));
+          if (my !== token) return;
+        }
         window.__left = data.skipped || [];
         show(data.domain, data.leads || [], data.date);
         copyLink($("share"), "/d/" + runId);
         return;
       }
-      paint(s);
       for (const l of (data.steps || []).slice(steps.length)) { feedAdd(l); steps.push(l); }
-      $("counts").innerHTML = countsText(steps).map(t => `<p>${esc(t)}</p>`).join("");
+      paint(s); live = !s.done;
+      countsShow(countsText(steps));
       const qs = data.state === "running" ? data.questions || [] : [];
       if (s.done) { closeQuestions(); $("acts").innerHTML = `<a href="/">New search</a>`; return; }
       copyLink($("acts"), "/d/" + runId);

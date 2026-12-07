@@ -101,7 +101,7 @@ test("the request errors have plain words", () => {
   const { requestError } = globalThis.__deep;
   assert.equal(requestError(400, {error: "domain"}), "Type your company's website, like yourcompany.com.");
   assert.equal(requestError(400, {error: "email"}), "That email doesn't look right. Use your work email, like you@yourcompany.com.");
-  assert.equal(requestError(429, {error: "limit"}), "That's three requests from you today. Try again tomorrow.");
+  assert.equal(requestError(429, {error: "limit"}), "That's two requests from you today. Try again tomorrow.");
   assert.equal(requestError(429, {error: "full"}), "The queue is full right now. Try again later.");
   assert.equal(requestError(503, {}), "Can't reach the server right now. Try again in a minute.");
   assert.equal(requestError(0, {}), "Can't reach the server right now. Try again in a minute.");
@@ -195,6 +195,22 @@ test("a deep card shows two quotes and keeps the rest one press away", () => {
   assert.ok(shown.includes("“q0”") && shown.includes("“q1”") && !shown.includes("“q2”"));
   assert.ok(rest.startsWith(' class="more"><summary>3 more</summary>') && rest.includes("“q2”") && rest.includes("“q4”"));
   assert.ok(card(3).includes("<summary>1 more</summary>"));
+});
+
+test("the bar moves with the stage and with each real step, and is full only when the result is out", () => {
+  const { barPercent } = globalThis.__deep;
+  assert.equal(barPercent(0, []), 4);
+  assert.equal(barPercent(1, []), 8);
+  assert.equal(barPercent(2, []), 12);
+  const steps = ["Searching: a", "Reading: https://a.example and 2 more", "Searching: b", "Reading: https://b.example"];
+  let last = barPercent(2, []);
+  for (let i = 1; i <= steps.length; i++) { const now = barPercent(2, steps.slice(0, i)); assert.ok(now > last, `step ${i} moves it`); last = now; }
+  const many = Array.from({length: 200}, (_, i) => "Searching: " + i);
+  assert.ok(barPercent(2, many) <= 88, "searching alone never reaches the end");
+  assert.equal(barPercent(2, [...steps, "Submitting the 5 companies"]), 90);
+  assert.equal(barPercent(3, steps), 94);
+  assert.equal(barPercent(4, steps), 100);
+  assert.equal(barPercent(-1, steps), 0);
 });
 
 test("esc handles the five characters", () => {
