@@ -10,32 +10,25 @@ Until December 14, 2026 the homepage was a research tool, Find Your Customer. It
 |---|---|
 | `index.html` | The homepage: the About Me page, markup and CSS inline. |
 | `fredrin/index.html` | The same page with one more section, written for Fredrin. Not indexed. |
-| `middleware.js` | Sends Sergey a Telegram notice when someone opens one of the two pages. |
 | `vercel.json` | Security headers, and redirects that send old addresses (the resume, the tool's links) to `/`. |
 | `assets/` | Icons, and Bricolage Grotesque with its licence. |
-| `tests/` | Tests for `middleware.js`. |
 
-No build step, no framework, no scripts on the pages.
+No build step, no framework. The only script on the pages is Vercel Web Analytics (`/_vercel/insights/script.js`): visitors, pages, referrers, countries and devices, without cookies. It is switched on in the Vercel project's Analytics tab; read the numbers there.
+
+Until December 14, 2026 `middleware.js` sent Sergey a Telegram notice for each visit. He had it removed; it is in the git history.
 
 ## Rules
 
 - New or changed words on the pages need Sergey's OK.
 - The two pages share their CSS. A change to one goes into the other.
-- The Content-Security-Policy in `vercel.json` allows inline styles, and fonts and images from this site, and nothing else. Anything loaded from another site is blocked without an error on the page.
+- The Content-Security-Policy in `vercel.json` allows inline styles, and scripts, fonts, images and requests from this site, and nothing else. Anything loaded from another site is blocked without an error on the page.
 - Asset paths start with `/`, so they also load under `/fredrin`.
 - White ground, ink `#10202B`, grey `#4A5A65` for roles and dates, yellow `#FFE14D` only on the email button. One typeface; size and weight carry the order. One left-aligned column, 680px at most. It must fit a 320px phone without sideways scroll, and keyboard focus stays visible.
-- A new page gets its address in `PAGE_PATHS` in `middleware.js`, or its visits go unreported.
-
-## Commands
-
-```bash
-node --test tests/visit-notifications.test.mjs   # 15 pass
-```
+- Each page carries `<script defer src="/_vercel/insights/script.js"></script>` before `</head>`, or its visits are not counted.
 
 ## Before a push
 
-1. The tests pass.
-2. Both pages were looked at on a desktop and a phone width.
-3. Only the files you changed are staged.
+1. Both pages were looked at on a desktop and a phone width.
+2. Only the files you changed are staged.
 
 After a push, check that the newest production deployment is your commit and is ready. A push alone does not prove it.
