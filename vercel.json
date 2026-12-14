@@ -4,185 +4,39 @@
   "installCommand": null,
   "framework": null,
   "outputDirectory": null,
-  "rewrites": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": "(?i).*(curl|wget|httpie).*"
-        }
-      ],
-      "destination": "/man.txt"
-    },
-    {
-      "source": "/find",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/r/:id",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/d/:id",
-      "destination": "/index.html"
-    }
-  ],
   "headers": [
     {
-      "source": "/((?!soda|privy).*)",
+      "source": "/(.*)",
       "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; style-src 'self' 'unsafe-inline' https://widget.replain.cc; script-src 'self' 'sha256-bD6pCwbVesGeBraG61Vr0g0UkPDQ8QOW48KW204t+Bc=' 'sha256-jtaVEdl05oY2rFBMum8Tcygz+CIoxQX2rpeZD9bf3zQ=' 'sha256-czEbrmJxZyHx/ZcsWn9K6VaUBLmDwgU6LUCTZNBC3NU=' 'sha256-L5T6IpY0JWFrsmqKu6CL7yV2q4kZckYeGiTRAJN3JGM=' 'sha256-7+OAXbskovO4mq2jKfspul/udmDdX8+CPr3vFNpf66I=' 'sha256-JKZIZwSABNI/JMfcfFWYLXsjJZ/7Untx+0i0EkIEWGs=' https://widget.replain.cc; img-src 'self' data: https://widget.replain.cc https://assets.replain.cc https://app.replain.cc/logo-default.png; font-src 'self'; connect-src 'self' https://app.replain.cc wss://ws.replain.cc; media-src https://widget.replain.cc/dist/media/; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-        },
-        {
-          "key": "Cross-Origin-Opener-Policy",
-          "value": "same-origin"
-        }
-      ]
-    },
-    {
-      "source": "/soda(.*)",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        }
-      ]
-    },
-    {
-      "source": "/privy(.*)",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; media-src 'self'; script-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        }
+        {"key": "Content-Security-Policy", "value": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
+        {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
+        {"key": "X-Content-Type-Options", "value": "nosniff"},
+        {"key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"},
+        {"key": "Cross-Origin-Opener-Policy", "value": "same-origin"}
       ]
     }
   ],
   "redirects": [
-    {
-      "source": "/resume",
-      "destination": "/Sergey-Kudelin-Resume.pdf",
-      "permanent": false
-    },
-    {
-      "source": "/resume.pdf",
-      "destination": "/Sergey-Kudelin-Resume.pdf",
-      "permanent": false
-    },
-    {
-      "source": "/resume.html",
-      "destination": "/Sergey-Kudelin-Resume.pdf",
-      "permanent": false
-    },
-    {
-      "source": "/resume.txt",
-      "destination": "/Sergey-Kudelin-Resume.pdf",
-      "permanent": false
-    },
-    {
-      "source": "/sergey-kudelin-resume.pdf",
-      "destination": "/Sergey-Kudelin-Resume.pdf",
-      "permanent": false
-    },
-    {
-      "source": "/Resume.pdf",
-      "destination": "/Sergey-Kudelin-Resume.pdf",
-      "permanent": false
-    },
-    {
-      "source": "/recommendation.pdf",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/futureclinic-recommendation.pdf",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/portfolio",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/portfolio/:path*",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/skill",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/skill.md",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/privy",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/privy/:path*",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/soda",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/soda/:path*",
-      "destination": "/",
-      "permanent": false
-    }
-  ],
-  "functions": {
-    "api/find.py": {
-      "maxDuration": 300
-    }
-  }
+    {"source": "/find", "destination": "/", "permanent": false},
+    {"source": "/d/:id", "destination": "/", "permanent": false},
+    {"source": "/r/:id", "destination": "/", "permanent": false},
+    {"source": "/resume", "destination": "/", "permanent": false},
+    {"source": "/resume.pdf", "destination": "/", "permanent": false},
+    {"source": "/resume.html", "destination": "/", "permanent": false},
+    {"source": "/resume.txt", "destination": "/", "permanent": false},
+    {"source": "/sergey-kudelin-resume.pdf", "destination": "/", "permanent": false},
+    {"source": "/Resume.pdf", "destination": "/", "permanent": false},
+    {"source": "/Sergey-Kudelin-Resume.pdf", "destination": "/", "permanent": false},
+    {"source": "/recommendation.pdf", "destination": "/", "permanent": false},
+    {"source": "/futureclinic-recommendation.pdf", "destination": "/", "permanent": false},
+    {"source": "/work/ai-storyboard.pdf", "destination": "/", "permanent": false},
+    {"source": "/portfolio", "destination": "/", "permanent": false},
+    {"source": "/portfolio/:path*", "destination": "/", "permanent": false},
+    {"source": "/skill", "destination": "/", "permanent": false},
+    {"source": "/skill.md", "destination": "/", "permanent": false},
+    {"source": "/privy", "destination": "/", "permanent": false},
+    {"source": "/privy/:path*", "destination": "/", "permanent": false},
+    {"source": "/soda", "destination": "/", "permanent": false},
+    {"source": "/soda/:path*", "destination": "/", "permanent": false}
+  ]
 }

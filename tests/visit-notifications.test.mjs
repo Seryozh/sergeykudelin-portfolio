@@ -41,7 +41,7 @@ function request(path = "/", headers = {}, options = {}) {
 
 test("human visit reports canonical destination, safe source, geo, device and ET time", async (t) => {
   const state = setup(t);
-  const response = await middleware(request("/portfolio/ai-team.html?secret=omit", {
+  const response = await middleware(request("/fredrin?secret=omit", {
     referer: "https://www.linkedin.com/feed/?secret=omit#fragment",
     "x-vercel-ip-city": "New%20York", "x-vercel-ip-country-region": "NY", "x-vercel-ip-country": "US",
   }), state.context);
@@ -50,7 +50,7 @@ test("human visit reports canonical destination, safe source, geo, device and ET
   assert.equal(state.calls.length, 1);
   assert.match(state.calls[0].body.text, /Посетитель/);
   assert.match(state.calls[0].body.text, /Переход на страницу/);
-  assert.match(state.calls[0].body.text, /Куда: https:\/\/sergeykudelin.com\/portfolio\/ai-team.html\n/);
+  assert.match(state.calls[0].body.text, /Куда: https:\/\/sergeykudelin.com\/fredrin\n/);
   assert.match(state.calls[0].body.text, /Откуда: https:\/\/www.linkedin.com\/feed\/\n/);
   assert.match(state.calls[0].body.text, /New York, NY, US/);
   assert.match(state.calls[0].body.text, /Chrome, компьютер/);
@@ -62,33 +62,41 @@ test("human visit reports canonical destination, safe source, geo, device and ET
   assert.equal(state.infos.length, 0);
 });
 
-test("known documents are labeled and PDF range follow-ups do not duplicate opens", async (t) => {
+test("both pages notify at every address they answer on", async (t) => {
   const state = setup(t);
-  for (const path of ["/resume", "/resume.pdf", "/recommendation.pdf", "/work/ai-storyboard.pdf", "/skill", "/skill.md", "/man.txt"]) {
+  for (const path of ["/", "/index.html", "/fredrin", "/fredrin/", "/fredrin/index.html"]) {
     await middleware(request(path), state.context);
   }
-  await middleware(request("/resume.pdf", { range: "bytes=100-200" }), state.context);
-  await middleware(request("/work/ai-storyboard.pdf", { range: "bytes=0-65535" }), state.context);
   await Promise.all(state.pending);
-  assert.equal(state.calls.length, 7);
-  for (const call of state.calls) assert.match(call.body.text, /Открытие \/ скачивание документа/);
+  assert.equal(state.calls.length, 5);
+  for (const call of state.calls) assert.match(call.body.text, /Переход на страницу/);
 });
 
-test("preview bots are explicitly labeled; curl root keeps its man-page rewrite", async (t) => {
+test("preview bots are labeled and curl gets the page itself", async (t) => {
   const state = setup(t);
   await middleware(request("/", { "user-agent": "LinkedInBot/1.0" }), state.context);
-  const rewritten = await middleware(request("/", { "user-agent": "curl/8.0" }), state.context);
+  const plain = await middleware(request("/", { "user-agent": "curl/8.0" }), state.context);
   await Promise.all(state.pending);
   assert.equal(state.calls.length, 2);
   assert.match(state.calls[0].body.text, /Бот \/ предпросмотр/);
   assert.match(state.calls[1].body.text, /Бот \/ предпросмотр/);
-  assert.equal(rewritten.headers.get("x-middleware-rewrite"), "https://sergeykudelin.com/man.txt");
-  assert.equal(rewritten.headers.get("x-middleware-next"), null);
+  assert.equal(plain.headers.get("x-middleware-next"), "1");
+  assert.equal(plain.headers.get("x-middleware-rewrite"), null);
+});
+
+test("a code from an old resume link names the company", async (t) => {
+  const state = setup(t);
+  await middleware(request("/?r=k7f2"), state.context);
+  await middleware(request("/?r=unknown"), state.context);
+  await Promise.all(state.pending);
+  assert.equal(state.calls.length, 2);
+  assert.match(state.calls[0].body.text, /Ссылка из резюме: Clay \(clay.com\)/);
+  assert.doesNotMatch(state.calls[1].body.text, /Ссылка из резюме/);
 });
 
 test("assets, unknown pages, HEAD and speculative loads do not send Telegram", async (t) => {
   const state = setup(t);
-  for (const path of ["/styles.css", "/favicon.ico", "/assets/logo.png", "/missing.html", "/api/visit", "/prototypes/notebook/", "/portfolio/ai-team"]) {
+  for (const path of ["/favicon.ico", "/assets/favicon.png", "/assets/fonts/BricolageGrotesque-latin.woff2", "/missing.html", "/api/find", "/fredrin/assets/x.png"]) {
     await middleware(request(path), state.context);
   }
   await middleware(request("/", {}, { method: "HEAD" }), state.context);
@@ -99,9 +107,9 @@ test("assets, unknown pages, HEAD and speculative loads do not send Telegram", a
   assert.equal(state.calls.length, 0);
 });
 
-test("redirect-only portfolio entry paths only notify at their destination", async (t) => {
+test("old addresses that now redirect home notify only at the homepage", async (t) => {
   const state = setup(t);
-  for (const path of ["/portfolio", "/portfolio/", "/portfolio/index.html", "/"]) {
+  for (const path of ["/resume", "/resume.pdf", "/find", "/d/abc123", "/r/abc123", "/soda", "/portfolio/ai-team.html", "/man.txt", "/"]) {
     await middleware(request(path), state.context);
   }
   await Promise.all(state.pending);
@@ -206,17 +214,4 @@ test("network failures retry once and never break pages or leak exception URLs",
   assert.equal(state.calls.length, 2);
   assert.equal(state.warnings.length, 1);
   assert.doesNotMatch(JSON.stringify(state.warnings), /test-secret-only|api.telegram.org/);
-});
-
-test("legacy Soda ntfy runs in waitUntil and retains its Florida exclusion/test flag", async (t) => {
-  const state = setup(t);
-  await middleware(request("/soda/thinking-terminal.png", { "x-vercel-ip-country": "US", "x-vercel-ip-country-region": "FL" }), state.context);
-  await middleware(request("/soda/thinking-terminal.png", { "x-vercel-ip-country": "DE", "x-vercel-ip-city": "Berlin" }), state.context);
-  await middleware(request("/soda/thinking-terminal.png?test", { "x-vercel-ip-country": "US", "x-vercel-ip-country-region": "FL" }), state.context);
-  await Promise.all(state.pending);
-  assert.equal(state.calls.length, 2);
-  assert.ok(state.calls.every((call) => call.url === "https://ntfy.sh/"));
-  assert.match(state.calls[0].body.title, /Berlin/);
-  assert.match(state.calls[1].body.title, /^TEST /);
-  assert.equal(state.pending.length, 3);
 });

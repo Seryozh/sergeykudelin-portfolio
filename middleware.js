@@ -1,27 +1,15 @@
-// Only known pages/documents notify Telegram; static assets and unknown URLs pass through.
-// The existing Soda image alert remains separate, including its Florida exclusion.
+// Opening one of the two pages sends Sergey a Telegram notice. Assets, redirects and unknown URLs pass through.
 export const config = { matcher: ["/:path*"] };
 
-const NTFY = "https://ntfy.sh/", TOPIC = "sk-soda-fbbe0263c226";
-// Codes in resume links (sergeykudelin.com/?r=k7f2) pre-fill the visitor's company. Keep in step with home.js.
+// Codes in old resume links (sergeykudelin.com/?r=k7f2) name the company in the notice.
 const RESUME_CODES = { k7f2: "Clay (clay.com)", s3n9: "Synthetic (synthetic.ai)" };
 const CANONICAL_ORIGIN = "https://sergeykudelin.com";
 const PRODUCTION_HOSTS = new Set([
   "sergeykudelin.com", "www.sergeykudelin.com", "sergeykudelin-portfolio.vercel.app",
 ]);
 const PAGE_PATHS = new Set([
-  // /portfolio/ is only a meta-refresh shell; its destination / sends the alert.
-  "/", "/index.html", "/find",
-  "/soda", "/soda/", "/soda/index.html",
-  "/privy", "/privy/", "/privy/index.html",
-  ...[
-    "content-for-doctors", "youtube", "lead-research", "slack-assistant", "ai-team",
-    "second-brain", "email-outreach", "repair-offers",
-  ].map((name) => `/portfolio/${name}.html`),
-]);
-const DOCUMENT_PATHS = new Set([
-  "/resume", "/resume.pdf", "/recommendation.pdf", "/work/ai-storyboard.pdf",
-  "/skill", "/skill.md", "/man.txt",
+  "/", "/index.html",
+  "/fredrin", "/fredrin/", "/fredrin/index.html",
 ]);
 
 function clean(value, length = 180) {
@@ -74,14 +62,13 @@ function notificationText(request, url, ua) {
     timeZone: "America/New_York", dateStyle: "short", timeStyle: "medium",
   }).format(new Date());
   const marker = url.searchParams.get("notification_test") === "1" ? "[TEST] " : "";
-  const action = DOCUMENT_PATHS.has(url.pathname) ? "Открытие / скачивание документа" : "Переход на страницу";
   const campaign = ["utm_source", "utm_medium", "utm_campaign"]
     .map((key) => [key, clean(url.searchParams.get(key), 100)])
     .filter(([, value]) => value)
     .map(([key, value]) => `${key}=${value}`).join("; ");
   return [
     `${marker}${isBot(ua) ? "🤖 Бот / предпросмотр" : "👀 Посетитель"} · портфолио`,
-    `Действие: ${action}`,
+    "Действие: Переход на страницу",
     `Куда: ${CANONICAL_ORIGIN}${clean(url.pathname, 350)}`,
     `Откуда: ${referrerSource(h.get("referer"))}`,
     ...(campaign ? [`Кампания: ${campaign}`] : []),
@@ -137,28 +124,6 @@ async function sendTelegram(token, chatId, text) {
   }
 }
 
-async function sodaNotification(request, url, ua) {
-  const h = request.headers;
-  const country = h.get("x-vercel-ip-country") || "?";
-  const region = h.get("x-vercel-ip-country-region") || "";
-  const city = decodeCity(h.get("x-vercel-ip-city")) || "?";
-  const test = url.searchParams.has("test");
-  if (!test && country === "US" && region === "FL") return;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4000);
-  try {
-    await fetch(NTFY, {
-      method: "POST", signal: controller.signal,
-      body: JSON.stringify({
-        topic: TOPIC,
-        title: `${test ? "TEST " : ""}Soda page opened: ${city}, ${region} ${country}`,
-        message: ua.slice(0, 200) || "no user agent", tags: ["eyes"],
-      }),
-    });
-  } catch { /* The legacy alert must never affect the page. */ }
-  finally { clearTimeout(timeout); }
-}
-
 function keepAlive(context, promise) {
   if (typeof context?.waitUntil === "function") {
     context.waitUntil(promise);
@@ -169,23 +134,13 @@ function keepAlive(context, promise) {
 
 export default async function middleware(request, context) {
   const url = new URL(request.url);
-  const ua = request.headers.get("user-agent") || "";
-  const rewrite = url.pathname === "/" && /curl|wget|httpie/i.test(ua);
-  const response = new Response(null, { headers: rewrite
-    ? { "x-middleware-rewrite": new URL("/man.txt", request.url).toString() }
-    : { "x-middleware-next": "1" },
-  });
+  const response = new Response(null, { headers: { "x-middleware-next": "1" } });
   if (request.method !== "GET" || isSpeculative(request)) return response;
 
-  if (url.pathname === "/soda/thinking-terminal.png") {
-    await keepAlive(context, sodaNotification(request, url, ua));
-  }
   const token = process.env.PORTFOLIO_TELEGRAM_BOT_TOKEN?.trim();
   const chatId = process.env.PORTFOLIO_TELEGRAM_CHAT_ID?.trim();
-  const isDocument = PAGE_PATHS.has(url.pathname) || DOCUMENT_PATHS.has(url.pathname);
-  // PDF viewers fetch byte ranges after the initial document navigation.
-  const range = request.headers.get("range");
-  if (token && chatId && PRODUCTION_HOSTS.has(url.hostname) && isDocument && !range) {
+  if (token && chatId && PRODUCTION_HOSTS.has(url.hostname) && PAGE_PATHS.has(url.pathname)) {
+    const ua = request.headers.get("user-agent") || "";
     await keepAlive(context, sendTelegram(token, chatId, notificationText(request, url, ua)));
   }
   return response;
