@@ -5,7 +5,7 @@
   var img = document.querySelector('img.gif');
   if (!img || !('ImageDecoder' in window) || !window.createImageBitmap) return;
 
-  var HITS = [8, 25];   // frame numbers, counting from 0
+  var HITS = [8, 11, 25, 27, 29];   // the five slams, frame numbers counting from 0
   var SHAKE_MS = 150;
   var AMP = 4;          // px
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
