@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script>try{if(localStorage.getItem('fredrin-broken')==='1')document.documentElement.className+=' hh-broken'}catch(e){}</script>
 <style>
   @font-face {
     font-family: "Bricolage Grotesque";
@@ -163,9 +164,12 @@
     .intro { font-size: 19px; }
     section { margin-top: 48px; padding-top: 48px; }
   }
+  .hh-broken, .hh-broken body { background: #000; }
+  .hh-broken main { visibility: hidden; }
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/fredrin/gif-shake.js"></script>
+<script defer src="/fredrin/break.js"></script>
 </head>
 <body>
 <main>
