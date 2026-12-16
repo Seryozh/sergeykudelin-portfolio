@@ -10,6 +10,7 @@ Until December 14, 2026 the homepage was a research tool, Find Your Customer. It
 |---|---|
 | `index.html` | The homepage: the About Me page, markup and CSS inline. |
 | `fredrin/index.html` | The same page with one more section, written for Fredrin. Not indexed. |
+| `flick/` | The PDF he sends to Flick (ten creators), served at `/flick`. Not indexed. |
 | `vercel.json` | Security headers, and redirects that send old addresses (the resume, the tool's links) to `/`. |
 | `assets/` | Icons, and Bricolage Grotesque with its licence. |
 
