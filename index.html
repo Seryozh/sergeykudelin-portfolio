@@ -74,7 +74,6 @@
     --ink: #1C1A17;
     --grey: #5E574D;
     --line: #E3DACB;
-    --tape: rgba(214, 199, 160, 0.62);
     --yellow: #FFE14D;
 
     --serif: "Newsreader", Georgia, "Times New Roman", serif;
@@ -82,7 +81,7 @@
     --hand: "Caveat", "Bradley Hand", cursive;
 
     --shadow: 0 1px 2px rgba(28, 26, 23, 0.08), 0 6px 18px rgba(28, 26, 23, 0.08);
-    --wrap: 1240px;
+    --wrap: 1200px;
     --gutter: clamp(20px, 4vw, 52px);
   }
 
@@ -98,9 +97,9 @@
   body {
     margin: 0;
     font-family: var(--serif);
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 400;
-    line-height: 1.65;
+    line-height: 1.6;
     font-optical-sizing: auto;
     background: var(--paper);
     color: var(--ink);
@@ -108,7 +107,7 @@
 
   img { display: block; max-width: 100%; height: auto; }
   p { margin: 0; }
-  p + p { margin-top: 0.9em; }
+  p + p { margin-top: 0.85em; }
 
   a {
     color: var(--ink);
@@ -117,8 +116,7 @@
     text-underline-offset: 4px;
   }
   a:hover { text-decoration-thickness: 2px; }
-  a:focus-visible,
-  .button:focus-visible {
+  a:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 4px;
     border-radius: 2px;
@@ -158,11 +156,11 @@
   /* ---------- hero ---------- */
   .hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 540px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
     gap: 48px;
     align-items: center;
     padding-top: 56px;
-    padding-bottom: 96px;
+    padding-bottom: 88px;
   }
   h1 {
     margin: 0;
@@ -174,11 +172,10 @@
   }
   h1 span { display: block; }
   .lede {
-    max-width: 30em;
+    max-width: 28em;
     margin-top: 28px;
-    font-size: 22px;
-    line-height: 1.5;
-    color: var(--ink);
+    font-size: 23px;
+    line-height: 1.45;
   }
   .actions {
     display: flex;
@@ -206,11 +203,11 @@
   }
   .button:hover { text-decoration: none; background: #FFD91A; }
 
-  /* ---------- the story board ---------- */
+  /* the story board: three real things, in order */
   .story {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 26px;
   }
   .beat {
     display: grid;
@@ -219,7 +216,7 @@
   }
   .beat--left  { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "item note"; }
   .beat--right { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "note item"; }
-  .beat > .item { grid-area: item; }
+  .beat > .card { grid-area: item; }
   .beat > .note { grid-area: note; }
 
   .note {
@@ -232,11 +229,11 @@
     line-height: 1.05;
   }
   .beat--right .note { justify-content: flex-end; text-align: right; }
-  .note span { max-width: 220px; text-wrap: balance; }
+  .note span { max-width: 200px; text-wrap: balance; }
   .arrow {
     flex: none;
-    width: 74px;
-    height: 37px;
+    width: 70px;
+    height: 35px;
     overflow: visible;
   }
   .beat--right .arrow { transform: scaleX(-1); }
@@ -255,138 +252,48 @@
   .beat:nth-child(3) .arrow path { animation-delay: 1.55s; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
 
-  .tape {
-    position: relative;
-  }
-  .tape::before {
-    content: "";
-    position: absolute;
-    top: -11px;
-    left: 50%;
-    width: 72px;
-    height: 22px;
-    margin-left: -36px;
-    background: var(--tape);
-    transform: rotate(-2deg);
-  }
-
-  /* beat 1: photo + Miami */
-  .snaps {
-    position: relative;
-    width: 306px;
-    height: 238px;
-  }
-  .polaroid {
-    margin: 0;
-    padding: 10px 10px 0;
-    background: var(--sheet);
-    box-shadow: var(--shadow);
-  }
-  .polaroid figcaption {
-    padding: 4px 0 8px;
-    font-family: var(--hand);
-    font-size: 24px;
-    line-height: 1.2;
-    text-align: center;
-  }
-  .snap-me {
-    position: absolute;
-    left: 124px;
-    top: 6px;
-    width: 176px;
-    transform: rotate(-3deg);
-    z-index: 1;
-  }
-  .snap-miami {
-    position: absolute;
-    left: 0;
-    top: 58px;
-    width: 140px;
-    padding: 8px 8px 0;
-    transform: rotate(-5deg);
-  }
-  .snap-miami figcaption { font-size: 20px; padding-bottom: 6px; }
-
-  /* beat 2: channel */
-  .channel {
+  .card {
     display: block;
-    width: 290px;
-    padding: 8px;
+    width: 280px;
+    padding: 8px 8px 10px;
     background: var(--sheet);
     box-shadow: var(--shadow);
     border-radius: 4px;
-    transform: rotate(1.5deg);
     text-decoration: none;
   }
-  .channel img { border-radius: 2px; }
-  .channel span {
+  .card img {
+    width: 100%;
+    border-radius: 2px;
+  }
+  .card .crop {
+    height: 128px;
+    object-fit: cover;
+    object-position: top;
+    border: 1px solid var(--line);
+  }
+  .card .crop--map {
+    object-fit: contain;
+    object-position: center;
+    background: var(--paper);
+    border: 0;
+  }
+  .card span {
     display: block;
-    padding: 8px 4px 2px;
-    font-family: var(--sans);
-    font-size: 16px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
-  /* beat 3: what I do now */
-  .now {
-    width: 288px;
-    padding: 18px 20px 16px;
-    background: var(--sheet);
-    box-shadow: var(--shadow);
-    transform: rotate(-1.5deg);
-  }
-  .now h2 {
-    margin: 0 0 12px;
-    font-size: 22px;
-    font-weight: 500;
-    line-height: 1.2;
-  }
-  .now ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-family: var(--sans);
-  }
-  .now li {
-    display: grid;
-    grid-template-columns: 30px 1fr;
-    column-gap: 10px;
-    align-items: center;
-  }
-  .now li + li { margin-top: 10px; }
-  .now b {
-    display: block;
-    font-size: 16px;
-    font-weight: 650;
-    line-height: 1.25;
-  }
-  .now small {
-    display: block;
-    font-size: 14px;
-    line-height: 1.3;
-    color: var(--grey);
-  }
-  .mark {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    color: #FFFFFF;
-    font-family: var(--sans);
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1;
-  }
-  .mark--yc { background: #F26625; }
-  .mark--fyxed { background: var(--ink); }
-  .now a {
-    display: inline-block;
-    margin-top: 14px;
+    padding: 8px 4px 0;
     font-family: var(--sans);
     font-size: 15px;
+    font-weight: 650;
+    line-height: 1.3;
   }
+  .card span small {
+    font-size: inherit;
+    font-weight: 400;
+    color: var(--grey);
+  }
+  .card:hover span { text-decoration: underline; }
+  .beat:nth-child(1) .card { transform: rotate(-1.5deg); }
+  .beat:nth-child(2) .card { transform: rotate(1.5deg); }
+  .beat:nth-child(3) .card { transform: rotate(-1deg); }
 
   /* ---------- sections ---------- */
   section {
@@ -395,7 +302,7 @@
     border-top: 1px solid var(--line);
   }
   .section-title {
-    margin: 0 0 56px;
+    margin: 0 0 48px;
     font-size: clamp(34px, 4vw, 46px);
     font-weight: 500;
     line-height: 1.1;
@@ -404,17 +311,12 @@
 
   .entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
-    gap: 64px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 40px 64px;
     align-items: start;
   }
-  .entry + .entry { margin-top: 112px; }
-  .entry--text { grid-template-columns: minmax(0, 660px); }
-  .entry-text { max-width: 33em; }
-  .entry--tall .entry-text {
-    position: sticky;
-    top: 40px;
-  }
+  .entry + .entry { margin-top: 96px; }
+  .entry-text { max-width: 34em; }
   .meta {
     font-family: var(--sans);
     font-size: 15px;
@@ -428,13 +330,8 @@
     line-height: 1.1;
     letter-spacing: -0.01em;
   }
-  h3 a { text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  h3 a { text-underline-offset: 6px; }
 
-  .figs {
-    display: flex;
-    flex-direction: column;
-    gap: 56px;
-  }
   .fig { margin: 0; }
   .fig figcaption {
     margin-bottom: 10px;
@@ -450,33 +347,145 @@
     box-shadow: var(--shadow);
   }
   .sheet img { border: 1px solid var(--line); }
+  .fig--site { margin-top: 8px; }
   .fig--site .sheet { transform: rotate(0.8deg); }
+  .fig--page .sheet { transform: rotate(-0.8deg); }
+  .fig--page img {
+    aspect-ratio: 5 / 6;
+    object-fit: cover;
+    object-position: top;
+  }
 
-  .video {
-    display: block;
-    padding: 10px 10px 12px;
+  /* the map: real firms from the CRM */
+  .fig--map { grid-column: 1 / -1; }
+  .map {
+    position: relative;
+    max-width: 1000px;
+  }
+  .map-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .map-dot,
+  .map-halo { opacity: 0; }
+  .map-dot { fill: var(--ink); }
+  .map-halo {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.2;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .map-layer.on .map-dot { opacity: 1; }
+  .map-layer.on .map-halo { animation: ping 1.4s ease-out 1; }
+  @keyframes ping {
+    from { opacity: 0.9; transform: scale(0.4); }
+    to   { opacity: 0;   transform: scale(1.6); }
+  }
+  .map-tip {
+    position: absolute;
+    z-index: 2;
+    width: max-content;
+    max-width: 260px;
+    padding: 8px 12px 9px;
     background: var(--sheet);
     box-shadow: var(--shadow);
-    transform: rotate(-1deg);
+    border-radius: 4px;
+    font-family: var(--sans);
+    line-height: 1.25;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    --tx: -50%;
+    --ty: calc(-100% - 14px);
+    transform: translate(var(--tx), var(--ty));
+  }
+  .map-tip.on { opacity: 1; }
+  .map-tip[data-x="start"] { --tx: -14px; }
+  .map-tip[data-x="end"] { --tx: calc(-100% + 14px); }
+  .map-tip[data-y="below"] { --ty: 14px; }
+  .map-tip b {
+    display: block;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .map-tip span {
+    display: block;
+    font-size: 14px;
+    color: var(--grey);
+  }
+
+  /* YouTube */
+  .channel {
+    display: block;
+    padding: 8px 8px 10px;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+    border-radius: 4px;
+    transform: rotate(1deg);
     text-decoration: none;
   }
-  .video span {
+  .channel span {
     display: block;
-    padding: 10px 2px 0;
+    padding: 8px 4px 0;
     font-family: var(--sans);
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.35;
+    font-size: 15px;
+    font-weight: 650;
   }
-  .video:hover span { text-decoration: underline; }
+  .channel:hover span { text-decoration: underline; }
+  .videos {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .videos a {
+    display: block;
+    text-decoration: none;
+  }
+  .videos img {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+  }
+  .videos b {
+    display: block;
+    margin-top: 10px;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .videos small {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--sans);
+    font-size: 14px;
+    color: var(--grey);
+  }
+  .videos a:hover b { text-decoration: underline; }
 
   /* ---------- contact ---------- */
   .contact {
     margin-top: 96px;
     padding-bottom: 104px;
   }
+  .contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    gap: 48px 64px;
+    align-items: center;
+  }
   .contact .section-title { margin-bottom: 20px; }
-  .contact p { max-width: 34em; }
+  .contact p { max-width: 30em; }
   .contact .button { margin-top: 32px; }
   .links {
     display: flex;
@@ -486,20 +495,73 @@
     font-family: var(--sans);
     font-size: 17px;
   }
-  .sign {
-    margin-top: 48px;
-    font-family: var(--hand);
-    font-size: 40px;
-    line-height: 1;
+
+  .profile {
+    display: block;
+    overflow: hidden;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+    border-radius: 8px;
+    font-family: var(--sans);
+    text-decoration: none;
   }
+  .profile-banner {
+    width: 100%;
+    height: 96px;
+    object-fit: cover;
+  }
+  .profile-body {
+    display: block;
+    padding: 0 20px 20px;
+  }
+  .profile-photo {
+    width: 104px;
+    height: 104px;
+    margin-top: -52px;
+    border: 4px solid var(--sheet);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .profile b {
+    display: block;
+    margin-top: 10px;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .profile .headline {
+    display: block;
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .profile .place {
+    display: block;
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--grey);
+  }
+  .profile .cta {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 7px 16px;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .profile:hover .cta { background: var(--ink); color: var(--sheet); }
 
   /* ---------- smaller screens ---------- */
   @media (max-width: 1040px) {
     .hero { grid-template-columns: 1fr; gap: 64px; padding-bottom: 80px; }
-    .story { max-width: 540px; }
-    .entry { grid-template-columns: 1fr; gap: 40px; }
-    .entry--tall .entry-text { position: static; }
+    .story { max-width: 520px; }
+    .entry { grid-template-columns: 1fr; gap: 36px; }
     .entry + .entry { margin-top: 88px; }
+    .fig--site, .fig--page, .channel { max-width: 520px; }
+    .videos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .contact-grid { grid-template-columns: 1fr; }
+    .profile { max-width: 380px; }
   }
 
   @media (max-width: 560px) {
@@ -513,17 +575,12 @@
     .note span { max-width: 140px; }
     .arrow { width: 52px; height: 26px; }
     .arrow path { stroke-width: 2.5; }
-    .snaps { width: 232px; height: 186px; }
-    .snap-me { left: 96px; width: 134px; }
-    .snap-miami { left: 0; top: 44px; width: 108px; }
-    .polaroid figcaption { font-size: 20px; }
-    .snap-miami figcaption { font-size: 17px; }
-    .channel { width: 220px; }
-    .channel span { font-size: 15px; }
-    .now { width: 262px; padding: 16px 16px 14px; }
-    .now h2 { font-size: 20px; }
+    .card { width: 220px; }
+    .card .crop { height: 104px; }
     section { padding-top: 56px; }
-    .section-title { margin-bottom: 40px; }
+    .section-title { margin-bottom: 36px; }
+    .videos { gap: 18px; }
+    .map-tip { max-width: 200px; }
     .contact { margin-top: 72px; }
   }
 
@@ -540,13 +597,17 @@
     .beat--right .arrow { transform: rotate(90deg) scaleY(-1) scaleX(-1); }
     .arrow { width: 44px; height: 22px; }
     .arrow path { stroke-width: 3; }
+    .card { width: 240px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .arrow path { animation: none; stroke-dashoffset: 0; }
+    .map-layer.on .map-halo { animation: none; }
+    .map-tip { transition: none; }
   }
 </style>
+<script defer src="/assets/map.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -573,45 +634,35 @@
 
       <div class="story">
         <div class="beat beat--left">
-          <div class="item snaps">
-            <figure class="polaroid snap-miami">
-              <img src="/assets/img/miami.jpg" width="357" height="357" alt="A lifeguard tower and palm trees on Miami Beach">
-              <figcaption>I live in Miami</figcaption>
-            </figure>
-            <figure class="polaroid snap-me tape">
-              <img src="/assets/img/sergey.jpg" width="480" height="480" alt="Sergey Kudelin">
-              <figcaption>Sergey</figcaption>
-            </figure>
-          </div>
-          <p class="note" aria-hidden="true">
-            <svg class="arrow" viewBox="0 0 80 40"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
-            <span>that's me</span>
+          <a class="card" href="#youtube">
+            <img src="/assets/img/serge-channel.jpg" width="1000" height="324" alt="The Serge channel page on YouTube">
+            <span>Serge on YouTube <small>· 200K subscribers</small></span>
+          </a>
+          <p class="note">
+            <svg class="arrow" viewBox="0 0 80 40" aria-hidden="true"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
+            <span>my high school channel, that's how I got into this</span>
           </p>
         </div>
 
         <div class="beat beat--right">
           <p class="note">
-            <span>my high school channel, that's how I got into this</span>
+            <span>then a page for every doctor at FutureClinic</span>
             <svg class="arrow" viewBox="0 0 80 40" aria-hidden="true"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
           </p>
-          <a class="item channel" href="https://www.youtube.com/@SergeCode">
-            <img src="/assets/img/serge-channel.jpg" width="1000" height="324" alt="The Serge channel page on YouTube, a Roblox channel">
-            <span>Serge on YouTube</span>
+          <a class="card" href="#futureclinic">
+            <img class="crop" src="/assets/img/futureclinic-page.jpg" width="1000" height="1294" alt="The top of a personalized FutureClinic page for a doctor">
+            <span>FutureClinic <small>(YC F24)</small></span>
           </a>
         </div>
 
         <div class="beat beat--left">
-          <div class="item now">
-            <h2>Growth at early startups</h2>
-            <ul>
-              <li><span class="mark mark--yc" aria-hidden="true">Y</span><span><b>FutureClinic (YC F24)</b><small>GTM Engineer</small></span></li>
-              <li><span class="mark mark--fyxed" aria-hidden="true">f</span><span><b>Fyxed</b><small>Growth Engineer</small></span></li>
-            </ul>
-            <a href="#work">What I shipped there</a>
-          </div>
+          <a class="card" href="#fyxed">
+            <img class="crop crop--map" src="/assets/img/us-map.svg" width="1027" height="606" alt="A map of the U.S. with a dot for each property management firm">
+            <span>Fyxed</span>
+          </a>
           <p class="note">
             <svg class="arrow" viewBox="0 0 80 40" aria-hidden="true"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
-            <span>and that's what I do now</span>
+            <span>then every property manager in the U.S. at Fyxed</span>
           </p>
         </div>
       </div>
@@ -620,7 +671,7 @@
     <section id="work">
       <h2 class="section-title">What I've shipped</h2>
 
-      <article class="entry entry--tall">
+      <article class="entry" id="fyxed">
         <div class="entry-text">
           <p class="meta">Growth Engineer, June to October 2026</p>
           <h3><a href="https://fyxed.com">Fyxed</a></h3>
@@ -628,21 +679,21 @@
           <p>I mapped every U.S. property management firm into a CRM with scrapers I wrote, and the outbound I ran from it booked 72 meetings in about 40 days, at about a 7% reply rate.</p>
           <p>I led our calls with property managers, then positioned Fyxed around what they told us and rebuilt the website to match.</p>
         </div>
-        <div class="figs">
-          <figure class="fig fig--map">
-            <figcaption>every U.S. property management firm, scraped into one CRM</figcaption>
-            <img src="/assets/img/us-map.svg" width="951" height="606" alt="A map of the United States with dots where the property management firms are">
-          </figure>
-          <figure class="fig fig--site">
-            <figcaption>the site I rebuilt</figcaption>
-            <a class="sheet" href="https://fyxed.com">
-              <img src="/assets/img/fyxed-site.jpg" width="1200" height="593" alt="The Fyxed homepage: Pay owners on time, even when rent is late." loading="lazy">
-            </a>
-          </figure>
-        </div>
+        <figure class="fig fig--site">
+          <figcaption>the site I rebuilt</figcaption>
+          <a class="sheet" href="https://fyxed.com">
+            <img src="/assets/img/fyxed-site.jpg" width="1200" height="593" alt="The Fyxed homepage: Pay owners on time, even when rent is late." loading="lazy">
+          </a>
+        </figure>
+        <figure class="fig fig--map">
+          <figcaption>every firm in the CRM, one dot each</figcaption>
+          <div class="map" data-firm-map>
+            <img src="/assets/img/us-map.svg" width="1027" height="606" alt="A map of the United States with a dot for each property management firm in the CRM, thickest around the big Sun Belt and West Coast metros" loading="lazy">
+          </div>
+        </figure>
       </article>
 
-      <article class="entry entry--text">
+      <article class="entry" id="futureclinic">
         <div class="entry-text">
           <p class="meta">GTM Engineer, March to May 2026</p>
           <h3><a href="https://futureclinic.com">FutureClinic (YC F24)</a></h3>
@@ -650,6 +701,12 @@
           <p>I built FutureClinic Creators, an AI content engine that doctors use in production: it studies a doctor's best videos to learn how they talk, then writes new videos for them on topics people are already searching for.</p>
           <p>To reach the doctors we wanted, I built a personalized landing page for each one and an outreach pipeline that got replies from 18% of those we emailed. I also recruited doctors who post on Instagram as creators.</p>
         </div>
+        <figure class="fig fig--page">
+          <figcaption>the page each doctor got (name hidden here)</figcaption>
+          <div class="sheet">
+            <img src="/assets/img/futureclinic-page.jpg" width="1000" height="1294" alt="A personalized FutureClinic page: the doctor's name, your FutureClinic preview is ready, with a Reply to Sergey button. The doctor's name and photo are blurred." loading="lazy">
+          </div>
+        </figure>
       </article>
 
       <article class="entry" id="youtube">
@@ -659,24 +716,55 @@
           <p>I started a Roblox channel in high school and grew it to 200K subscribers and 18M+ views. I made every video myself, from the idea and script to the edit and the thumbnail. The biggest were a short on a trending meme, at 5.3M views, and a challenge to build a scary game in 24 hours, at 3.7M.</p>
           <p>The channel taught me how social platforms work, what catches a viewer's interest and how Google indexes videos and pages. I also built Roblox games with AI and grew them through the channel without spending anything on ads, and I made one of the first AI coding tools for Roblox Studio.</p>
         </div>
-        <a class="video" href="https://www.youtube.com/watch?v=J6JBEsGL0Qw">
-          <img src="/assets/img/scary-game.jpg" width="960" height="540" alt="" loading="lazy">
-          <span>I made a scary game on Roblox in 24 hours...</span>
+        <a class="channel" href="https://www.youtube.com/@SergeCode">
+          <img src="/assets/img/serge-channel.jpg" width="1000" height="324" alt="The Serge channel page on YouTube" loading="lazy">
+          <span>youtube.com/@SergeCode</span>
         </a>
+        <ul class="videos">
+          <li><a href="https://www.youtube.com/watch?v=oHzaW9DLHR4">
+            <img src="/assets/img/yt-oHzaW9DLHR4.jpg" width="640" height="360" alt="" loading="lazy">
+            <b>But if you close your eyes...</b><small>5.3M views</small>
+          </a></li>
+          <li><a href="https://www.youtube.com/watch?v=J6JBEsGL0Qw">
+            <img src="/assets/img/yt-J6JBEsGL0Qw.jpg" width="640" height="360" alt="" loading="lazy">
+            <b>I made a scary game on Roblox in 24 hours...</b><small>3.7M views</small>
+          </a></li>
+          <li><a href="https://www.youtube.com/watch?v=l4QgL4wTBLE">
+            <img src="/assets/img/yt-l4QgL4wTBLE.jpg" width="640" height="360" alt="" loading="lazy">
+            <b>the entire history of Flamingo, i guess</b><small>924K views</small>
+          </a></li>
+          <li><a href="https://www.youtube.com/watch?v=Hn7ompX_pj8">
+            <img src="/assets/img/yt-Hn7ompX_pj8.jpg" width="640" height="360" alt="" loading="lazy">
+            <b>How to MAKE Avatar Shop items in Roblox</b><small>770K views</small>
+          </a></li>
+        </ul>
       </article>
     </section>
 
     <section class="contact" id="contact">
-      <h2 class="section-title">Want to talk? Email me.</h2>
-      <p>I'm in Miami, open to remote work anywhere in the U.S., and willing to move. I can start right away.</p>
-      <a class="button" href="mailto:kudelin.dev@gmail.com">Email kudelin.dev@gmail.com</a>
-      <div class="links">
-        <a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a>
-        <a href="https://x.com/seryozhakudelin">X</a>
-        <a href="https://github.com/Seryozh">GitHub</a>
-        <a href="https://www.youtube.com/@SergeCode">YouTube</a>
+      <div class="contact-grid">
+        <div>
+          <h2 class="section-title">Want to talk? Email me.</h2>
+          <p>I'm in Miami, open to remote work anywhere in the U.S., and willing to move. I can start right away.</p>
+          <a class="button" href="mailto:kudelin.dev@gmail.com">Email kudelin.dev@gmail.com</a>
+          <div class="links">
+            <a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a>
+            <a href="https://x.com/seryozhakudelin">X</a>
+            <a href="https://github.com/Seryozh">GitHub</a>
+            <a href="https://www.youtube.com/@SergeCode">YouTube</a>
+          </div>
+        </div>
+        <a class="profile" href="https://www.linkedin.com/in/sergeykudelin">
+          <img class="profile-banner" src="/assets/img/linkedin-banner.jpg" width="900" height="225" alt="" loading="lazy">
+          <span class="profile-body">
+            <img class="profile-photo" src="/assets/img/sergey.jpg" width="480" height="480" alt="Sergey Kudelin" loading="lazy">
+            <b>Sergey Kudelin</b>
+            <span class="headline">Growth / GTM Engineer | AI Agents, Scrapers &amp; Automation (Claude Code / Codex) | Technical + Revenue | YouTube channel, 200K subscribers, 18M+ views</span>
+            <span class="place">Miami, Florida, United States</span>
+            <span class="cta">View on LinkedIn</span>
+          </span>
+        </a>
       </div>
-      <p class="sign" aria-hidden="true">Sergey</p>
     </section>
   </main>
 </div>
