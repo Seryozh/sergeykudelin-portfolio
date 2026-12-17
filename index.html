@@ -349,7 +349,9 @@
   .sheet img { border: 1px solid var(--line); }
   .fig--site { margin-top: 8px; }
   .fig--site .sheet { transform: rotate(0.8deg); }
+  .fig--page { grid-column: 2; grid-row: 1; justify-self: end; width: 100%; max-width: 320px; }
   .fig--page .sheet { transform: rotate(-0.8deg); }
+  .fig--creators { grid-column: 1 / -1; max-width: 1000px; }
   .fig--page img {
     aspect-ratio: 5 / 6;
     object-fit: cover;
@@ -559,6 +561,7 @@
     .entry { grid-template-columns: 1fr; gap: 36px; }
     .entry + .entry { margin-top: 88px; }
     .fig--site, .fig--page, .channel { max-width: 520px; }
+    .fig--page { grid-column: auto; grid-row: auto; justify-self: start; }
     .videos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .contact-grid { grid-template-columns: 1fr; }
     .profile { max-width: 380px; }
@@ -581,6 +584,7 @@
     .section-title { margin-bottom: 36px; }
     .videos { gap: 18px; }
     .map-tip { max-width: 200px; }
+    .fig--page { max-width: 260px; }
     .contact { margin-top: 72px; }
   }
 
@@ -646,12 +650,12 @@
 
         <div class="beat beat--right">
           <p class="note">
-            <span>then a page for every doctor at FutureClinic</span>
+            <span>then an AI that writes videos for doctors at FutureClinic</span>
             <svg class="arrow" viewBox="0 0 80 40" aria-hidden="true"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
           </p>
           <a class="card" href="#futureclinic">
-            <img class="crop" src="/assets/img/futureclinic-page.jpg" width="1000" height="1294" alt="The top of a personalized FutureClinic page for a doctor">
-            <span>FutureClinic <small>(YC F24)</small></span>
+            <img class="crop" src="/assets/img/futureclinic-creators-card.jpg" width="640" height="305" alt="FutureClinic Creators, the profile it builds of a doctor">
+            <span>FutureClinic Creators <small>(YC F24)</small></span>
           </a>
         </div>
 
@@ -701,8 +705,14 @@
           <p>I built FutureClinic Creators, an AI content engine that doctors use in production: it studies a doctor's best videos to learn how they talk, then writes new videos for them on topics people are already searching for.</p>
           <p>To reach the doctors we wanted, I built a personalized landing page for each one and an outreach pipeline that got replies from 18% of those we emailed. I also recruited doctors who post on Instagram as creators.</p>
         </div>
+        <figure class="fig fig--creators">
+          <figcaption>Creators: what it learned about one doctor from 29 of their videos (name hidden)</figcaption>
+          <a class="sheet" href="/assets/img/futureclinic-creators.jpg">
+            <img src="/assets/img/futureclinic-creators.jpg" width="1600" height="1066" alt="FutureClinic Creators, the profile step for a dermatologist: 29 videos analyzed, 265 words per minute, their tone, how they open a video, phrases they use, the mix of video structures, gaps in the channel ranked by conversion, and conditions they can treat through telemedicine. The doctor's name and photo are blurred." loading="lazy">
+          </a>
+        </figure>
         <figure class="fig fig--page">
-          <figcaption>the page each doctor got (name hidden here)</figcaption>
+          <figcaption>the outreach page each doctor got</figcaption>
           <div class="sheet">
             <img src="/assets/img/futureclinic-page.jpg" width="1000" height="1294" alt="A personalized FutureClinic page: the doctor's name, your FutureClinic preview is ready, with a Reply to Sergey button. The doctor's name and photo are blurred." loading="lazy">
           </div>
