@@ -2,13 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Sergey Kudelin</title>
-<meta name="description" content="Growth engineer in Miami, open to remote work in the U.S. and willing to move.">
+<title>Sergey Kudelin, GTM engineer</title>
+<meta name="description" content="Sergey Kudelin builds the systems that grow startups: AI agents, pipelines and automations for sales and marketing. Miami, open to remote work anywhere in the U.S.">
 <link rel="canonical" href="https://sergeykudelin.com/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F7F3EA">
+<meta property="og:type" content="profile">
+<meta property="og:url" content="https://sergeykudelin.com/">
+<meta property="og:title" content="Sergey Kudelin, GTM engineer">
+<meta property="og:description" content="I build the systems that grow startups: AI agents, pipelines and automations for sales and marketing.">
+<meta property="og:image" content="https://sergeykudelin.com/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sergey Kudelin: I build the systems that grow startups.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/Newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": "Sergey Kudelin",
+  "url": "https://sergeykudelin.com/",
+  "image": "https://sergeykudelin.com/assets/img/sergey.jpg",
+  "jobTitle": "GTM Engineer",
+  "address": { "@type": "PostalAddress", "addressLocality": "Miami", "addressRegion": "FL", "addressCountry": "US" },
+  "sameAs": [
+    "https://www.linkedin.com/in/sergeykudelin",
+    "https://github.com/Seryozh",
+    "https://x.com/seryozhakudelin",
+    "https://www.youtube.com/@SergeCode"
+  ]
+}
+</script>
 <style>
+  @font-face {
+    font-family: "Newsreader";
+    src: url("/assets/fonts/Newsreader-latin.woff2") format("woff2");
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Caveat";
+    src: url("/assets/fonts/Caveat-latin.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+  }
   @font-face {
     font-family: "Bricolage Grotesque";
     src: url("/assets/fonts/BricolageGrotesque-latin-ext.woff2") format("woff2");
@@ -27,174 +69,616 @@
   }
 
   :root {
-    --ground: #FFFFFF;
-    --ink: #10202B;
-    --grey: #4A5A65;
-    --line: #E2E8EC;
+    --paper: #F7F3EA;
+    --sheet: #FFFDF8;
+    --ink: #1C1A17;
+    --grey: #5E574D;
+    --line: #E3DACB;
+    --tape: rgba(214, 199, 160, 0.62);
     --yellow: #FFE14D;
+
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "Bricolage Grotesque", system-ui, sans-serif;
+    --hand: "Caveat", "Bradley Hand", cursive;
+
+    --shadow: 0 1px 2px rgba(28, 26, 23, 0.08), 0 6px 18px rgba(28, 26, 23, 0.08);
+    --wrap: 1240px;
+    --gutter: clamp(20px, 4vw, 52px);
   }
 
   * { box-sizing: border-box; }
 
   html {
-    background: var(--ground);
+    background: var(--paper);
     color: var(--ink);
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
     margin: 0;
-    padding: 64px 20px 96px 8vw;
-    font-family: "Bricolage Grotesque", sans-serif;
-    font-size: 18px;
+    font-family: var(--serif);
+    font-size: 19px;
     font-weight: 400;
-    line-height: 1.6;
-    background: var(--ground);
+    line-height: 1.65;
+    font-optical-sizing: auto;
+    background: var(--paper);
     color: var(--ink);
   }
 
-  main {
-    margin: 0;
-  }
-
-  .intro,
-  section {
-    max-width: 680px;
-  }
-
-  h1 {
-    margin: 0 0 24px;
-    font-size: clamp(56px, 13vw, 128px);
-    font-weight: 800;
-    line-height: 0.95;
-    letter-spacing: -0.035em;
-    overflow-wrap: break-word;
-  }
-
-  .intro {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.45;
-  }
-
-  section {
-    margin-top: 64px;
-    padding-top: 64px;
-    border-top: 2px solid var(--line);
-  }
-
-  h2 {
-    margin: 0 0 24px;
-    font-size: 28px;
-    font-weight: 650;
-    line-height: 1.2;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 21px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
+  img { display: block; max-width: 100%; height: auto; }
   p { margin: 0; }
-
-  .entry + .entry { margin-top: 48px; }
-
-  .role {
-    margin-top: 4px;
-    font-size: 16px;
-    line-height: 1.5;
-    color: var(--grey);
-  }
-
-  .entry p:last-child { margin-top: 8px; }
+  p + p { margin-top: 0.9em; }
 
   a {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
   }
-
   a:hover { text-decoration-thickness: 2px; }
-
-  a:focus-visible {
+  a:focus-visible,
+  .button:focus-visible {
     outline: 2px solid var(--ink);
-    outline-offset: 3px;
+    outline-offset: 4px;
+    border-radius: 2px;
   }
 
+  .wrap {
+    max-width: var(--wrap);
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+  }
+
+  /* ---------- header ---------- */
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding-top: 32px;
+  }
+  .wordmark {
+    font-family: var(--sans);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+  .top nav {
+    display: flex;
+    gap: 24px;
+    font-family: var(--sans);
+    font-size: 16px;
+  }
+  .top nav a { text-decoration: none; }
+  .top nav a:hover { text-decoration: underline; }
+
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 540px);
+    gap: 48px;
+    align-items: center;
+    padding-top: 56px;
+    padding-bottom: 96px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(44px, 5vw, 72px);
+    font-weight: 500;
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  h1 span { display: block; }
+  .lede {
+    max-width: 30em;
+    margin-top: 28px;
+    font-size: 22px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 28px;
+    margin-top: 36px;
+    font-family: var(--sans);
+    font-size: 17px;
+  }
   .button {
     display: inline-block;
     max-width: 100%;
-    margin-top: 24px;
-    padding: 14px 22px;
+    padding: 15px 24px;
     background: var(--yellow);
     color: var(--ink);
-    border: 0;
     border-radius: 6px;
-    box-shadow: none;
+    box-shadow: 0 1px 0 rgba(28, 26, 23, 0.18);
+    font-family: var(--sans);
+    font-size: 17px;
     font-weight: 650;
     line-height: 1.3;
     text-decoration: none;
     overflow-wrap: anywhere;
   }
+  .button:hover { text-decoration: none; background: #FFD91A; }
 
-  .button:hover { text-decoration: none; }
+  /* ---------- the story board ---------- */
+  .story {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .beat {
+    display: grid;
+    align-items: center;
+    column-gap: 6px;
+  }
+  .beat--left  { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "item note"; }
+  .beat--right { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "note item"; }
+  .beat > .item { grid-area: item; }
+  .beat > .note { grid-area: note; }
 
+  .note {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--hand);
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.05;
+  }
+  .beat--right .note { justify-content: flex-end; text-align: right; }
+  .note span { max-width: 220px; text-wrap: balance; }
+  .arrow {
+    flex: none;
+    width: 74px;
+    height: 37px;
+    overflow: visible;
+  }
+  .beat--right .arrow { transform: scaleX(-1); }
+  .arrow path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw 0.7s ease-out forwards;
+  }
+  .beat:nth-child(1) .arrow path { animation-delay: 0.35s; }
+  .beat:nth-child(2) .arrow path { animation-delay: 0.95s; }
+  .beat:nth-child(3) .arrow path { animation-delay: 1.55s; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  .tape {
+    position: relative;
+  }
+  .tape::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    width: 72px;
+    height: 22px;
+    margin-left: -36px;
+    background: var(--tape);
+    transform: rotate(-2deg);
+  }
+
+  /* beat 1: photo + Miami */
+  .snaps {
+    position: relative;
+    width: 306px;
+    height: 238px;
+  }
+  .polaroid {
+    margin: 0;
+    padding: 10px 10px 0;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+  }
+  .polaroid figcaption {
+    padding: 4px 0 8px;
+    font-family: var(--hand);
+    font-size: 24px;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .snap-me {
+    position: absolute;
+    left: 124px;
+    top: 6px;
+    width: 176px;
+    transform: rotate(-3deg);
+    z-index: 1;
+  }
+  .snap-miami {
+    position: absolute;
+    left: 0;
+    top: 58px;
+    width: 140px;
+    padding: 8px 8px 0;
+    transform: rotate(-5deg);
+  }
+  .snap-miami figcaption { font-size: 20px; padding-bottom: 6px; }
+
+  /* beat 2: channel */
+  .channel {
+    display: block;
+    width: 290px;
+    padding: 8px;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+    border-radius: 4px;
+    transform: rotate(1.5deg);
+    text-decoration: none;
+  }
+  .channel img { border-radius: 2px; }
+  .channel span {
+    display: block;
+    padding: 8px 4px 2px;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+
+  /* beat 3: what I do now */
+  .now {
+    width: 288px;
+    padding: 18px 20px 16px;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+    transform: rotate(-1.5deg);
+  }
+  .now h2 {
+    margin: 0 0 12px;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .now ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--sans);
+  }
+  .now li {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .now li + li { margin-top: 10px; }
+  .now b {
+    display: block;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+  .now small {
+    display: block;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--grey);
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    color: #FFFFFF;
+    font-family: var(--sans);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .mark--yc { background: #F26625; }
+  .mark--fyxed { background: var(--ink); }
+  .now a {
+    display: inline-block;
+    margin-top: 14px;
+    font-family: var(--sans);
+    font-size: 15px;
+  }
+
+  /* ---------- sections ---------- */
+  section {
+    padding-top: 72px;
+    padding-bottom: 24px;
+    border-top: 1px solid var(--line);
+  }
+  .section-title {
+    margin: 0 0 56px;
+    font-size: clamp(34px, 4vw, 46px);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+    gap: 64px;
+    align-items: start;
+  }
+  .entry + .entry { margin-top: 112px; }
+  .entry--text { grid-template-columns: minmax(0, 660px); }
+  .entry-text { max-width: 33em; }
+  .entry--tall .entry-text {
+    position: sticky;
+    top: 40px;
+  }
+  .meta {
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--grey);
+  }
+  h3 {
+    margin: 6px 0 18px;
+    font-size: clamp(30px, 3.2vw, 38px);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  h3 a { text-decoration-thickness: 1px; text-underline-offset: 6px; }
+
+  .figs {
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+  .fig { margin: 0; }
+  .fig figcaption {
+    margin-bottom: 10px;
+    font-family: var(--hand);
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .sheet {
+    display: block;
+    padding: 8px;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+  }
+  .sheet img { border: 1px solid var(--line); }
+  .fig--site .sheet { transform: rotate(0.8deg); }
+
+  .video {
+    display: block;
+    padding: 10px 10px 12px;
+    background: var(--sheet);
+    box-shadow: var(--shadow);
+    transform: rotate(-1deg);
+    text-decoration: none;
+  }
+  .video span {
+    display: block;
+    padding: 10px 2px 0;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .video:hover span { text-decoration: underline; }
+
+  /* ---------- contact ---------- */
+  .contact {
+    margin-top: 96px;
+    padding-bottom: 104px;
+  }
+  .contact .section-title { margin-bottom: 20px; }
+  .contact p { max-width: 34em; }
+  .contact .button { margin-top: 32px; }
   .links {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px 24px;
-    margin-top: 32px;
+    gap: 12px 28px;
+    margin-top: 28px;
+    font-family: var(--sans);
+    font-size: 17px;
+  }
+  .sign {
+    margin-top: 48px;
+    font-family: var(--hand);
+    font-size: 40px;
+    line-height: 1;
   }
 
-  @media (max-width: 599px) {
-    body { padding: 48px 20px 96px 20px; }
-    .intro { font-size: 19px; }
-    section { margin-top: 48px; padding-top: 48px; }
+  /* ---------- smaller screens ---------- */
+  @media (max-width: 1040px) {
+    .hero { grid-template-columns: 1fr; gap: 64px; padding-bottom: 80px; }
+    .story { max-width: 540px; }
+    .entry { grid-template-columns: 1fr; gap: 40px; }
+    .entry--tall .entry-text { position: static; }
+    .entry + .entry { margin-top: 88px; }
+  }
+
+  @media (max-width: 560px) {
+    body { font-size: 18px; }
+    .top nav { gap: 16px; font-size: 15px; }
+    .top nav .nav-extra { display: none; }
+    .hero { padding-top: 40px; }
+    .lede { font-size: 20px; }
+    .story { gap: 30px; }
+    .note { font-size: 23px; }
+    .note span { max-width: 140px; }
+    .arrow { width: 52px; height: 26px; }
+    .arrow path { stroke-width: 2.5; }
+    .snaps { width: 232px; height: 186px; }
+    .snap-me { left: 96px; width: 134px; }
+    .snap-miami { left: 0; top: 44px; width: 108px; }
+    .polaroid figcaption { font-size: 20px; }
+    .snap-miami figcaption { font-size: 17px; }
+    .channel { width: 220px; }
+    .channel span { font-size: 15px; }
+    .now { width: 262px; padding: 16px 16px 14px; }
+    .now h2 { font-size: 20px; }
+    section { padding-top: 56px; }
+    .section-title { margin-bottom: 40px; }
+    .contact { margin-top: 72px; }
+  }
+
+  @media (max-width: 400px) {
+    .beat--left,
+    .beat--right {
+      grid-template-columns: 1fr;
+      grid-template-areas: "note" "item";
+      row-gap: 6px;
+    }
+    .beat--right { justify-items: end; }
+    .beat--left .note { flex-direction: row-reverse; justify-content: flex-end; }
+    .beat--left .arrow { transform: rotate(-90deg) scaleY(-1); }
+    .beat--right .arrow { transform: rotate(90deg) scaleY(-1) scaleX(-1); }
+    .arrow { width: 44px; height: 22px; }
+    .arrow path { stroke-width: 3; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .arrow path { animation: none; stroke-dashoffset: 0; }
   }
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Sergey Kudelin</h1>
-    <p class="intro">I do hands-on growth at early startups, from video and creators to outbound email, and I build my own tools with Claude Code and Codex.</p>
+<div class="wrap">
+  <header class="top">
+    <a class="wordmark" href="/">Sergey Kudelin</a>
+    <nav aria-label="Page">
+      <a class="nav-extra" href="#work">Work</a>
+      <a class="nav-extra" href="#youtube">YouTube</a>
+      <a href="mailto:kudelin.dev@gmail.com">Email</a>
+    </nav>
   </header>
 
-  <section>
-    <h2>What I've shipped</h2>
+  <main>
+    <div class="hero">
+      <div>
+        <h1><span>Hi, I'm Sergey.</span> I build the systems that grow startups.</h1>
+        <p class="lede">I'm a GTM engineer. I build AI agents, pipelines and automations for sales and marketing.</p>
+        <div class="actions">
+          <a class="button" href="mailto:kudelin.dev@gmail.com">Email me</a>
+          <a href="#work">See what I've shipped</a>
+        </div>
+      </div>
 
-    <div class="entry">
-      <h3><a href="https://fyxed.com">Fyxed</a></h3>
-      <p class="role">Growth Engineer, June to October 2026</p>
-      <p>Fyxed advances late rent so property managers can pay owners on time. I mapped every U.S. property management firm into a CRM with scrapers I wrote, and the outbound I ran from it booked 72 meetings in about 40 days, at about a 7% reply rate. I led our calls with property managers, then positioned Fyxed around what they told us and rebuilt the website to match.</p>
+      <div class="story">
+        <div class="beat beat--left">
+          <div class="item snaps">
+            <figure class="polaroid snap-miami">
+              <img src="/assets/img/miami.jpg" width="357" height="357" alt="A lifeguard tower and palm trees on Miami Beach">
+              <figcaption>I live in Miami</figcaption>
+            </figure>
+            <figure class="polaroid snap-me tape">
+              <img src="/assets/img/sergey.jpg" width="480" height="480" alt="Sergey Kudelin">
+              <figcaption>Sergey</figcaption>
+            </figure>
+          </div>
+          <p class="note" aria-hidden="true">
+            <svg class="arrow" viewBox="0 0 80 40"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
+            <span>that's me</span>
+          </p>
+        </div>
+
+        <div class="beat beat--right">
+          <p class="note">
+            <span>my high school channel, that's how I got into this</span>
+            <svg class="arrow" viewBox="0 0 80 40" aria-hidden="true"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
+          </p>
+          <a class="item channel" href="https://www.youtube.com/@SergeCode">
+            <img src="/assets/img/serge-channel.jpg" width="1000" height="324" alt="The Serge channel page on YouTube, a Roblox channel">
+            <span>Serge on YouTube</span>
+          </a>
+        </div>
+
+        <div class="beat beat--left">
+          <div class="item now">
+            <h2>Growth at early startups</h2>
+            <ul>
+              <li><span class="mark mark--yc" aria-hidden="true">Y</span><span><b>FutureClinic (YC F24)</b><small>GTM Engineer</small></span></li>
+              <li><span class="mark mark--fyxed" aria-hidden="true">f</span><span><b>Fyxed</b><small>Growth Engineer</small></span></li>
+            </ul>
+            <a href="#work">What I shipped there</a>
+          </div>
+          <p class="note">
+            <svg class="arrow" viewBox="0 0 80 40" aria-hidden="true"><path pathLength="1" d="M76 22C56 6 26 8 6 24M16.8 22L6 24L10.4 14"/></svg>
+            <span>and that's what I do now</span>
+          </p>
+        </div>
+      </div>
     </div>
 
-    <div class="entry">
-      <h3>FutureClinic (YC F24)</h3>
-      <p class="role">GTM Engineer, March to May 2026</p>
-      <p>FutureClinic lets doctors launch digital clinics. I built FutureClinic Creators, an AI content engine that doctors use in production: it studies a doctor's best videos to learn how they talk, then writes new videos for them on topics people are already searching for. To reach the doctors we wanted, I built a personalized landing page for each one and an outreach pipeline that got replies from 18% of those we emailed. I also recruited doctors who post on Instagram as creators.</p>
-    </div>
+    <section id="work">
+      <h2 class="section-title">What I've shipped</h2>
 
-    <div class="entry">
-      <h3><a href="https://www.youtube.com/@SergeCode">SergeCode on YouTube</a></h3>
-      <p class="role">October 2019 to January 2026</p>
-      <p>I grew my own channel to 200K subscribers and 18M+ views and made every video myself, from the idea and script to the edit and the thumbnail. The biggest were a short on a trending meme, at 5.3M views, and a challenge to build a scary game in 24 hours, at 3.7M.</p>
-    </div>
-  </section>
+      <article class="entry entry--tall">
+        <div class="entry-text">
+          <p class="meta">Growth Engineer, June to October 2026</p>
+          <h3><a href="https://fyxed.com">Fyxed</a></h3>
+          <p>Fyxed advances late rent so property managers can pay owners on time.</p>
+          <p>I mapped every U.S. property management firm into a CRM with scrapers I wrote, and the outbound I ran from it booked 72 meetings in about 40 days, at about a 7% reply rate.</p>
+          <p>I led our calls with property managers, then positioned Fyxed around what they told us and rebuilt the website to match.</p>
+        </div>
+        <div class="figs">
+          <figure class="fig fig--map">
+            <figcaption>every U.S. property management firm, scraped into one CRM</figcaption>
+            <img src="/assets/img/us-map.svg" width="951" height="606" alt="A map of the United States with dots where the property management firms are">
+          </figure>
+          <figure class="fig fig--site">
+            <figcaption>the site I rebuilt</figcaption>
+            <a class="sheet" href="https://fyxed.com">
+              <img src="/assets/img/fyxed-site.jpg" width="1200" height="593" alt="The Fyxed homepage: Pay owners on time, even when rent is late." loading="lazy">
+            </a>
+          </figure>
+        </div>
+      </article>
 
-  <section>
-    <h2>Reach me</h2>
-    <p>I'm in Miami, open to remote work anywhere in the U.S., and willing to move. I can start right away.</p>
-    <a class="button" href="mailto:kudelin.dev@gmail.com">Email kudelin.dev@gmail.com</a>
-    <div class="links">
-      <a href="https://github.com/Seryozh">GitHub</a>
-      <a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a>
-    </div>
-  </section>
-</main>
+      <article class="entry entry--text">
+        <div class="entry-text">
+          <p class="meta">GTM Engineer, March to May 2026</p>
+          <h3><a href="https://futureclinic.com">FutureClinic (YC F24)</a></h3>
+          <p>FutureClinic lets doctors launch digital clinics.</p>
+          <p>I built FutureClinic Creators, an AI content engine that doctors use in production: it studies a doctor's best videos to learn how they talk, then writes new videos for them on topics people are already searching for.</p>
+          <p>To reach the doctors we wanted, I built a personalized landing page for each one and an outreach pipeline that got replies from 18% of those we emailed. I also recruited doctors who post on Instagram as creators.</p>
+        </div>
+      </article>
+
+      <article class="entry" id="youtube">
+        <div class="entry-text">
+          <p class="meta">October 2019 to January 2026</p>
+          <h3><a href="https://www.youtube.com/@SergeCode">Serge on YouTube</a></h3>
+          <p>I started a Roblox channel in high school and grew it to 200K subscribers and 18M+ views. I made every video myself, from the idea and script to the edit and the thumbnail. The biggest were a short on a trending meme, at 5.3M views, and a challenge to build a scary game in 24 hours, at 3.7M.</p>
+          <p>The channel taught me how social platforms work, what catches a viewer's interest and how Google indexes videos and pages. I also built Roblox games with AI and grew them through the channel without spending anything on ads, and I made one of the first AI coding tools for Roblox Studio.</p>
+        </div>
+        <a class="video" href="https://www.youtube.com/watch?v=J6JBEsGL0Qw">
+          <img src="/assets/img/scary-game.jpg" width="960" height="540" alt="" loading="lazy">
+          <span>I made a scary game on Roblox in 24 hours...</span>
+        </a>
+      </article>
+    </section>
+
+    <section class="contact" id="contact">
+      <h2 class="section-title">Want to talk? Email me.</h2>
+      <p>I'm in Miami, open to remote work anywhere in the U.S., and willing to move. I can start right away.</p>
+      <a class="button" href="mailto:kudelin.dev@gmail.com">Email kudelin.dev@gmail.com</a>
+      <div class="links">
+        <a href="https://www.linkedin.com/in/sergeykudelin">LinkedIn</a>
+        <a href="https://x.com/seryozhakudelin">X</a>
+        <a href="https://github.com/Seryozh">GitHub</a>
+        <a href="https://www.youtube.com/@SergeCode">YouTube</a>
+      </div>
+      <p class="sign" aria-hidden="true">Sergey</p>
+    </section>
+  </main>
+</div>
 </body>
 </html>
