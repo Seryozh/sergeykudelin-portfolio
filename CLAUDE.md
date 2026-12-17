@@ -8,7 +8,7 @@ Until December 14, 2026 the homepage was a research tool, Find Your Customer. It
 
 | File | What it is |
 |---|---|
-| `index.html` | The homepage: the About Me page, markup and CSS inline. Redesigned December 17, 2026 from the look Ploy drafted for him. |
+| `index.html` | The homepage: the About Me page, markup and CSS inline. Redesigned from the look Ploy drafted for him and published December 17, 2026 as his version 1; he means to improve it later. |
 | `fredrin/index.html` | The old About page with one more section, written for Fredrin. Not indexed. It keeps the old white look. |
 | `flick/` | The PDF he sends to Flick (ten creators), served at `/flick`. Not indexed. |
 | `vercel.json` | Security headers, and redirects that send old addresses (the resume, the tool's links) to `/`. |
