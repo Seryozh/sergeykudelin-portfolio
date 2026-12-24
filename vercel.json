@@ -8,45 +8,162 @@
     {
       "source": "/(.*)",
       "headers": [
-        {"key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self'; connect-src 'self' https://image.thum.io; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
-        {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
-        {"key": "X-Content-Type-Options", "value": "nosniff"},
-        {"key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"},
-        {"key": "Cross-Origin-Opener-Policy", "value": "same-origin"}
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; connect-src 'self' https://image.thum.io; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/work-with-me(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; connect-src 'self' https://image.thum.io; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; object-src 'none'; frame-src https://docs.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        }
       ]
     },
     {
       "source": "/flick(.*)",
       "headers": [
-        {"key": "X-Robots-Tag", "value": "noindex"},
-        {"key": "Content-Disposition", "value": "inline; filename=\"Sergey-Kudelin-Creators-for-Flick.pdf\""}
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"Sergey-Kudelin-Creators-for-Flick.pdf\""
+        }
       ]
     }
   ],
   "rewrites": [
-    {"source": "/flick", "destination": "/flick/Sergey-Kudelin-Creators-for-Flick.pdf"}
+    {
+      "source": "/flick",
+      "destination": "/flick/Sergey-Kudelin-Creators-for-Flick.pdf"
+    }
   ],
   "redirects": [
-    {"source": "/find", "destination": "/", "permanent": false},
-    {"source": "/d/:id", "destination": "/", "permanent": false},
-    {"source": "/r/:id", "destination": "/", "permanent": false},
-    {"source": "/resume", "destination": "/", "permanent": false},
-    {"source": "/resume.pdf", "destination": "/", "permanent": false},
-    {"source": "/resume.html", "destination": "/", "permanent": false},
-    {"source": "/resume.txt", "destination": "/", "permanent": false},
-    {"source": "/sergey-kudelin-resume.pdf", "destination": "/", "permanent": false},
-    {"source": "/Resume.pdf", "destination": "/", "permanent": false},
-    {"source": "/Sergey-Kudelin-Resume.pdf", "destination": "/", "permanent": false},
-    {"source": "/recommendation.pdf", "destination": "/", "permanent": false},
-    {"source": "/futureclinic-recommendation.pdf", "destination": "/", "permanent": false},
-    {"source": "/work/ai-storyboard.pdf", "destination": "/", "permanent": false},
-    {"source": "/portfolio", "destination": "/", "permanent": false},
-    {"source": "/portfolio/:path*", "destination": "/", "permanent": false},
-    {"source": "/skill", "destination": "/", "permanent": false},
-    {"source": "/skill.md", "destination": "/", "permanent": false},
-    {"source": "/privy", "destination": "/", "permanent": false},
-    {"source": "/privy/:path*", "destination": "/", "permanent": false},
-    {"source": "/soda", "destination": "/", "permanent": false},
-    {"source": "/soda/:path*", "destination": "/", "permanent": false}
+    {
+      "source": "/find",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/d/:id",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/r/:id",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/resume",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/resume.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/resume.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/resume.txt",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/sergey-kudelin-resume.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/Resume.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/Sergey-Kudelin-Resume.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/recommendation.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/futureclinic-recommendation.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/work/ai-storyboard.pdf",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/portfolio",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/portfolio/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/skill",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/skill.md",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/privy",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/privy/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/soda",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/soda/:path*",
+      "destination": "/",
+      "permanent": false
+    }
   ]
 }
